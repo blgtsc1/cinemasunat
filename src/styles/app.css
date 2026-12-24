@@ -90,3 +90,84 @@
   border-radius: 9999px;
   animation: map-pulse 2s cubic-bezier(0.24, 0, 0.38, 1) infinite;
 }
+
+/* Pure CSS GPU-composited moving ads ("reclame care se plimbă pe ecran") */
+@keyframes cms-float-x {
+  0% {
+    transform: translate3d(12px, 0, 0);
+  }
+  100% {
+    transform: translate3d(calc(100vw - 100% - 28px), 0, 0);
+  }
+}
+
+@keyframes cms-float-y {
+  0% {
+    transform: translate3d(0, 74px, 0);
+  }
+  100% {
+    transform: translate3d(0, calc(100vh - 100% - 82px), 0);
+  }
+}
+
+.cms-float-ad-x {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 50;
+  pointer-events: none;
+  will-change: transform;
+  animation-name: cms-float-x;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+  animation-direction: alternate;
+}
+
+.cms-float-ad-y {
+  pointer-events: auto;
+  will-change: transform;
+  animation-name: cms-float-y;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+  animation-direction: alternate;
+}
+
+.cms-float-ad-x.cms-speed-slow {
+  animation-duration: 20s;
+}
+.cms-float-ad-x.cms-speed-slow .cms-float-ad-y {
+  animation-duration: 13.7s;
+}
+
+.cms-float-ad-x.cms-speed-normal {
+  animation-duration: 12s;
+}
+.cms-float-ad-x.cms-speed-normal .cms-float-ad-y {
+  animation-duration: 8.3s;
+}
+
+.cms-float-ad-x.cms-speed-fast {
+  animation-duration: 6.5s;
+}
+.cms-float-ad-x.cms-speed-fast .cms-float-ad-y {
+  animation-duration: 4.4s;
+}
+
+.cms-float-ad-x.cms-float-idx-1 {
+  animation-delay: -3.2s;
+}
+.cms-float-ad-x.cms-float-idx-1 .cms-float-ad-y {
+  animation-delay: -2.1s;
+}
+
+.cms-float-ad-x.cms-float-idx-2 {
+  animation-delay: -6.1s;
+}
+.cms-float-ad-x.cms-float-idx-2 .cms-float-ad-y {
+  animation-delay: -4.7s;
+}
+
+.cms-float-ad-x:has(.cms-float-ad-y:hover),
+.cms-float-ad-y:hover {
+  animation-play-state: paused;
+}

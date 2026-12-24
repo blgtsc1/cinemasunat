@@ -118,50 +118,57 @@
       <% }) %>
 
       <!-- Floating Moving Ads ("reclame care se plimbă pe ecran") -->
-      <% (siteAds.floatingMovers || []).forEach(function (ad, idx) { const t = adTheme[ad.accentColor] || adTheme.blue; %>
-      <aside
+      <% (siteAds.floatingMovers || []).forEach(function (ad, idx) {
+        const t = adTheme[ad.accentColor] || adTheme.blue;
+        const speedClass = ad.speed === 'slow' ? 'cms-speed-slow' : ad.speed === 'fast' ? 'cms-speed-fast' : 'cms-speed-normal';
+        const idxClass = idx === 1 ? 'cms-float-idx-1' : idx === 2 ? 'cms-float-idx-2' : '';
+      %>
+      <div
         data-ad-box="<%= ad.id %>"
         data-floating-ad="1"
-        data-floating-index="<%= idx %>"
         data-floating-speed="<%= ad.speed || 'normal' %>"
-        aria-label="Reclamă promoțională"
-        class="fixed top-0 left-0 z-50 w-64 sm:w-72 rounded-2xl border backdrop-blur-md p-3.5 shadow-2xl will-change-transform select-none <%= t.card %>"
+        class="cms-float-ad-x <%= speedClass %> <%= idxClass %>"
       >
-        <div class="flex items-center justify-between gap-2">
-          <span class="px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider <%= t.badge %>">Anunț</span>
-          <% if (ad.dismissible) { %>
-          <button
-            type="button"
-            data-dismiss-ad="<%= ad.id %>"
-            aria-label="Închide reclama"
-            class="w-6 h-6 rounded-md text-slate-300 hover:text-white hover:bg-white/15 flex items-center justify-center text-sm leading-none cursor-pointer"
-          >
-            &times;
-          </button>
-          <% } %>
-        </div>
-        <% if (ad.imageUrl) { %>
-        <img src="<%= ad.imageUrl %>" alt="" class="mt-2 w-full h-24 rounded-xl object-cover border border-white/10" loading="lazy" />
-        <% } %>
-        <p class="mt-2 text-sm font-bold text-white leading-snug"><%= ad.title %></p>
-        <% if (ad.bodyText) { %>
-        <p class="mt-1 text-xs text-slate-300 leading-relaxed line-clamp-3"><%= ad.bodyText %></p>
-        <% } %>
-        <a
-          href="<%= ad.targetUrl %>"
-          data-ad-click="<%= ad.id %>"
-          <%= /^https?:\/\//i.test(ad.targetUrl) ? 'target="_blank" rel="noopener noreferrer sponsored"' : '' %>
-          class="mt-2.5 w-full inline-flex items-center justify-center px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors <%= t.btn %>"
+        <aside
+          aria-label="Reclamă promoțională"
+          class="cms-float-ad-y w-64 sm:w-72 rounded-2xl border backdrop-blur-md p-3.5 shadow-2xl select-none <%= t.card %>"
         >
-          <%= ad.ctaText %> &rarr;
-        </a>
-      </aside>
+          <div class="flex items-center justify-between gap-2">
+            <span class="px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider <%= t.badge %>">Anunț</span>
+            <% if (ad.dismissible) { %>
+            <button
+              type="button"
+              data-dismiss-ad="<%= ad.id %>"
+              aria-label="Închide reclama"
+              class="w-6 h-6 rounded-md text-slate-300 hover:text-white hover:bg-white/15 flex items-center justify-center text-sm leading-none cursor-pointer"
+            >
+              &times;
+            </button>
+            <% } %>
+          </div>
+          <% if (ad.imageUrl) { %>
+          <img src="<%= ad.imageUrl %>" alt="" class="mt-2 w-full h-24 rounded-xl object-cover border border-white/10" loading="lazy" />
+          <% } %>
+          <p class="mt-2 text-sm font-bold text-white leading-snug"><%= ad.title %></p>
+          <% if (ad.bodyText) { %>
+          <p class="mt-1 text-xs text-slate-300 leading-relaxed line-clamp-3"><%= ad.bodyText %></p>
+          <% } %>
+          <a
+            href="<%= ad.targetUrl %>"
+            data-ad-click="<%= ad.id %>"
+            <%= /^https?:\/\//i.test(ad.targetUrl) ? 'target="_blank" rel="noopener noreferrer sponsored"' : '' %>
+            class="mt-2.5 w-full inline-flex items-center justify-center px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors <%= t.btn %>"
+          >
+            <%= ad.ctaText %> &rarr;
+          </a>
+        </aside>
+      </div>
       <% }) %>
     <% } %>
 
     <% if (typeof useLeaflet !== 'undefined' && useLeaflet) { %>
     <script src="/static/vendor/leaflet/leaflet.js" defer></script>
     <% } %>
-    <script src="/static/js/app.js?v=6" defer></script>
+    <script src="/static/js/app.js?v=7" defer></script>
   </body>
 </html>
