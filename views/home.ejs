@@ -1,0 +1,206 @@
+<%- include('partials/head') %>
+<%- include('partials/header') %>
+
+<main class="flex-1">
+  <!-- Hero & Primary Search Bar -->
+  <section id="cauta-numar" class="bg-gradient-to-b from-[#111827] via-[#0d1321] to-[#090d16] border-b border-slate-800/90">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 py-12 sm:py-16">
+      <div class="max-w-3xl">
+        <p class="text-sm font-semibold text-blue-400">Director telefonic anti-spam · România</p>
+        <h1 class="mt-2 font-display text-3xl sm:text-5xl font-extrabold tracking-tight text-white text-balance">
+          Cine m-a sunat? Verifică rapid orice număr necunoscut.
+        </h1>
+        <p class="mt-4 text-base sm:text-lg text-slate-400 leading-relaxed max-w-2xl">
+          Introdu numărul de telefon primit din România (mobil, fix, VoIP sau TelVerde) pentru a vedea rețeaua, județul, scorul de risc și experiențele altor utilizatori.
+        </p>
+
+        <form action="/cauta" method="GET" class="mt-8">
+          <label for="phone-search" class="sr-only">Număr de telefon din România</label>
+          <div class="flex flex-col sm:flex-row gap-3">
+            <div class="relative flex-1">
+              <div class="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-4 text-slate-500">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35M10.5 18a7.5 7.5 0 1 1 0-15 7.5 7.5 0 0 1 0 15Z" />
+                </svg>
+              </div>
+              <input
+                id="phone-search"
+                name="q"
+                type="tel"
+                inputmode="tel"
+                autocomplete="tel"
+                required
+                placeholder="Ex: 0722 000 102, +40 31 229 0100 sau 0264-000-104"
+                class="w-full h-14 pl-12 pr-4 rounded-xl border border-slate-700 bg-[#090d16] text-white font-mono-num text-base sm:text-lg placeholder:font-sans placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+              />
+            </div>
+            <button
+              type="submit"
+              class="h-14 px-7 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-semibold text-base transition-colors whitespace-nowrap shrink-0 cursor-pointer shadow-lg shadow-blue-950/50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-500"
+            >
+              Verifică numărul
+            </button>
+          </div>
+          <p class="mt-3 text-xs text-slate-500">
+            Acceptă orice format: <span class="font-mono-num text-slate-300">07xx xxx xxx</span> ·
+            <span class="font-mono-num text-slate-300">+407xxxxxxxx</span> ·
+            <span class="font-mono-num text-slate-300">0040...</span> ·
+            <span class="font-mono-num text-slate-300">031-xxx-xxxx</span>
+          </p>
+        </form>
+
+        <% if (errorMsg) { %>
+        <div role="alert" class="mt-4 rounded-lg border border-red-800/80 bg-red-950/60 px-4 py-3 text-sm text-red-200">
+          <%= errorMsg %>
+        </div>
+        <% } %>
+      </div>
+
+      <!-- Quick Stats Strip -->
+      <div class="mt-10 pt-8 border-t border-slate-800/90 grid grid-cols-2 lg:grid-cols-4 gap-6">
+        <div>
+          <p class="text-xs font-medium text-slate-400">Numere verificate cu raportări</p>
+          <p class="mt-1 font-mono-num text-2xl sm:text-3xl font-bold text-white">
+            <%= stats.indexableNumbers.toLocaleString('ro-RO') %>
+          </p>
+        </div>
+        <div>
+          <p class="text-xs font-medium text-slate-400">Total raportări comunitate</p>
+          <p class="mt-1 font-mono-num text-2xl sm:text-3xl font-bold text-white">
+            <%= stats.totalReports.toLocaleString('ro-RO') %>
+          </p>
+        </div>
+        <div>
+          <p class="text-xs font-medium text-slate-400">Alerte Spam și Țeapă</p>
+          <p class="mt-1 font-mono-num text-2xl sm:text-3xl font-bold text-red-400">
+            <%= stats.totalSpamScam.toLocaleString('ro-RO') %>
+          </p>
+        </div>
+        <div>
+          <p class="text-xs font-medium text-slate-400">Căutări înregistrate</p>
+          <p class="mt-1 font-mono-num text-2xl sm:text-3xl font-bold text-white">
+            <%= stats.totalSearches.toLocaleString('ro-RO') %>
+          </p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Live Redis-Cached Sections: Top Reported & Latest Comments -->
+  <section class="max-w-6xl mx-auto px-4 sm:px-6 py-12">
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-10">
+      <!-- Column 1: Cele mai raportate numere azi -->
+      <div class="lg:col-span-6">
+        <div class="flex items-baseline justify-between gap-4 pb-4 border-b border-slate-800">
+          <h2 class="font-display text-xl font-bold text-white">Cele mai raportate numere azi</h2>
+          <a href="/top-spam" class="text-sm font-semibold text-blue-400 hover:text-blue-300 hover:underline whitespace-nowrap shrink-0">
+            Vezi tot topul
+          </a>
+        </div>
+
+        <% if (topSpam.length === 0) { %>
+        <div class="mt-6 bg-[#111827] border border-slate-800 rounded-xl p-6 text-sm text-slate-400">
+          Încă nu există numere raportate. Caută un număr mai sus pentru a adăuga prima evaluare.
+        </div>
+        <% } else { %>
+        <div class="mt-4 bg-[#111827] border border-slate-800 rounded-xl divide-y divide-slate-800/80 overflow-hidden">
+          <% topSpam.forEach(function (item) { %>
+          <a
+            href="/numar/<%= item.phone %>"
+            class="flex items-center justify-between gap-4 px-5 py-4 hover:bg-slate-800/60 transition-colors"
+          >
+            <div class="min-w-0">
+              <p class="font-mono-num text-base font-semibold text-white truncate">
+                <%= item.displayPhone %>
+              </p>
+              <p class="mt-0.5 text-xs text-slate-400 truncate">
+                <span><%= item.county || item.operator || 'România' %></span>
+                <span aria-hidden="true"> · </span>
+                <span class="tabular-nums"><%= item.reportCount %> <%= item.reportCount === 1 ? 'raportare' : 'raportări' %></span>
+                <span aria-hidden="true"> · </span>
+                <span><%= item.relativeDate %></span>
+              </p>
+            </div>
+            <div class="shrink-0 text-right">
+              <span class="inline-flex items-center px-2.5 py-1 rounded-md text-xs font-semibold <%= item.risk.badgeClasses %>">
+                <%= item.risk.title %> · <%= item.risk.score %>%
+              </span>
+            </div>
+          </a>
+          <% }) %>
+        </div>
+        <% } %>
+      </div>
+
+      <!-- Column 2: Ultimele comentarii -->
+      <div class="lg:col-span-6">
+        <div class="flex items-baseline justify-between gap-4 pb-4 border-b border-slate-800">
+          <h2 class="font-display text-xl font-bold text-white">Ultimele comentarii</h2>
+          <a href="/recente" class="text-sm font-semibold text-blue-400 hover:text-blue-300 hover:underline whitespace-nowrap shrink-0">
+            Toate raportările
+          </a>
+        </div>
+
+        <% if (recentComments.length === 0) { %>
+        <div class="mt-6 bg-[#111827] border border-slate-800 rounded-xl p-6 text-sm text-slate-400">
+          Nu există comentarii recente momentan.
+        </div>
+        <% } else { %>
+        <div class="mt-4 bg-[#111827] border border-slate-800 rounded-xl divide-y divide-slate-800/80">
+          <% recentComments.forEach(function (c) { %>
+          <article class="px-5 py-4">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <a
+                href="/numar/<%= c.phone %>"
+                class="font-mono-num text-sm font-semibold text-blue-400 hover:text-blue-300 hover:underline"
+              >
+                <%= c.displayPhone %>
+              </a>
+              <div class="flex items-center gap-2 text-xs text-slate-400">
+                <span class="font-semibold <%= c.verdictTextClass %>"><%= c.verdictLabel %></span>
+                <span aria-hidden="true">·</span>
+                <span><%= c.category %></span>
+                <span aria-hidden="true">·</span>
+                <span><%= c.relativeDate %></span>
+              </div>
+            </div>
+            <p class="mt-2 text-sm text-slate-300 leading-relaxed line-clamp-2">
+              <%= c.comment %>
+            </p>
+          </article>
+          <% }) %>
+        </div>
+        <% } %>
+      </div>
+    </div>
+  </section>
+
+  <!-- Helpful Civic Info Section -->
+  <section class="bg-[#0d1321] border-t border-slate-800/90">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 py-12">
+      <h2 class="font-display text-xl font-bold text-white">Cum te protejezi de apelurile spam și phishing</h2>
+      <div class="mt-6 grid grid-cols-1 md:grid-cols-3 gap-6">
+        <div class="rounded-xl border border-slate-800 bg-[#111827]/80 p-5">
+          <h3 class="text-sm font-semibold text-white">01. Verifică înainte să suni înapoi</h3>
+          <p class="mt-2 text-sm text-slate-400 leading-relaxed">
+            Apelurile scurte („ping calls”) sau numerele necunoscute pot ascunde campanii de telemarketing ori tentative de fraudă. Caută numărul înainte de a apela.
+          </p>
+        </div>
+        <div class="rounded-xl border border-slate-800 bg-[#111827]/80 p-5">
+          <h3 class="text-sm font-semibold text-white">02. Nu oferi coduri OTP sau date de card</h3>
+          <p class="mt-2 text-sm text-slate-400 leading-relaxed">
+            Nicio bancă din România și nicio instituție publică nu îți va cere prin telefon coduri SMS, PIN-ul sau instalarea de aplicații de acces la distanță.
+          </p>
+        </div>
+        <div class="rounded-xl border border-slate-800 bg-[#111827]/80 p-5">
+          <h3 class="text-sm font-semibold text-white">03. Contribuie anonim fără cont</h3>
+          <p class="mt-2 text-sm text-slate-400 leading-relaxed">
+            O raportare scurtă durează 15 secunde și ajută mii de alți români să recunoască imediat un apel periculos sau legitim (curier, clinică, bancă).
+          </p>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<%- include('partials/footer') %>

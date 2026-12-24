@@ -1,0 +1,202 @@
+import { relations, sql } from 'drizzle-orm';
+import {
+  boolean,
+  index,
+  integer,
+  pgTable,
+  serial,
+  smallint,
+  text,
+  timestamp,
+  uniqueIndex,
+  varchar,
+} from 'drizzle-orm/pg-core';
+
+export const users = pgTable('users', {
+  id: serial('id').primaryKey(),
+  uid: text('uid').notNull().unique(),
+  email: text('email').notNull(),
+  role: varchar('role', { length: 20 }).notNull().default('user'),
+  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+});
+
+export const adminSettings = pgTable('admin_settings', {
+  key: varchar('key', { length: 64 }).primaryKey(),
+  value: text('value').notNull(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
+});
+
+export const phoneNumbers = pgTable(
+  'phone_numbers',
+  {
+    id: serial('id').primaryKey(),
+    phone: varchar('phone', { length: 20 }).notNull().unique(),
+    displayPhone: varchar('display_phone', { length: 30 }).notNull(),
+    numberType: varchar('number_type', { length: 20 }).notNull().default('necunoscut'),
+    county: varchar('county', { length: 60 }),
+    operator: varchar('operator', { length: 80 }),
+    searchCount: integer('search_count').notNull().default(0),
+    reportCount: integer('report_count').notNull().default(0),
+    safeCount: integer('safe_count').notNull().default(0),
+    neutralCount: integer('neutral_count').notNull().default(0),
+    spamCount: integer('spam_count').notNull().default(0),
+    scamCount: integer('scam_count').notNull().default(0),
+    riskScore: smallint('risk_score').notNull().default(0),
+    riskLabel: varchar('risk_label', { length: 20 }).notNull().default('neutru'),
+    isBlocked: boolean('is_blocked').notNull().default(false),
+    blockReason: text('block_reason'),
+    lastReportedAt: timestamp('last_reported_at', { withTimezone: true }),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [
+    index('idx_phone_numbers_top_spam').on(table.isBlocked, table.reportCount, table.riskScore),
+    index('idx_phone_numbers_last_reported').on(table.lastReportedAt),
+    index('idx_phone_numbers_indexable')
+      .on(table.id)
+      .where(sql`${table.reportCount} > 0 AND ${table.isBlocked} = false`),
+  ],
+);
+
+export const reports = pgTable(
+  'reports',
+  {
+    id: serial('id').primaryKey(),
+    phoneId: integer('phone_id')
+      .notNull()
+      .references(() => phoneNumbers.id, { onDelete: 'cascade' }),
+    verdict: varchar('verdict', { length: 16 }).notNull(),
+    category: varchar('category', { length: 40 }).notNull(),
+    comment: text('comment').notNull(),
+    ipHash: varchar('ip_hash', { length: 64 }).notNull(),
+    helpfulCount: integer('helpful_count').notNull().default(0),
+    flagCount: integer('flag_count').notNull().default(0),
+    status: varchar('status', { length: 16 }).notNull().default('approved'),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [
+    index('idx_reports_phone_status_created').on(table.phoneId, table.status, table.createdAt),
+    index('idx_reports_status_created').on(table.status, table.createdAt),
+    index('idx_reports_flag_count').on(table.flagCount),
+  ],
+);
+
+export const reportVotes = pgTable(
+  'report_votes',
+  {
+    id: serial('id').primaryKey(),
+    reportId: integer('report_id')
+      .notNull()
+      .references(() => reports.id, { onDelete: 'cascade' }),
+    ipHash: varchar('ip_hash', { length: 64 }).notNull(),
+    voteType: varchar('vote_type', { length: 16 }).notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [
+    uniqueIndex('uq_report_votes_report_ip_type').on(table.reportId, table.ipHash, table.voteType),
+  ],
+);
+
+export const removalRequests = pgTable(
+  'removal_requests',
+  {
+    id: serial('id').primaryKey(),
+    phone: varchar('phone', { length: 20 }).notNull(),
+    requesterName: varchar('requester_name', { length: 120 }).notNull(),
+    requesterEmail: varchar('requester_email', { length: 160 }).notNull(),
+    reason: text('reason').notNull(),
+    ipHash: varchar('ip_hash', { length: 64 }).notNull(),
+    status: varchar('status', { length: 16 }).notNull().default('pending'),
+    adminNote: text('admin_note'),
+    processedAt: timestamp('processed_at', { withTimezone: true }),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [
+    index('idx_removal_requests_status_created').on(table.status, table.createdAt),
+    index('idx_removal_requests_phone').on(table.phone),
+  ],
+);
+
+export const dailyStats = pgTable('daily_stats', {
+  statDate: varchar('stat_date', { length: 10 }).primaryKey(),
+  searchesCount: integer('searches_count').notNull().default(0),
+  reportsCount: integer('reports_count').notNull().default(0),
+  spamReportsCount: integer('spam_reports_count').notNull().default(0),
+  uniqueNumbersCount: integer('unique_numbers_count').notNull().default(0),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
+});
+
+export const pageVisits = pgTable(
+  'page_visits',
+  {
+    id: serial('id').primaryKey(),
+    visitorHash: varchar('visitor_hash', { length: 64 }).notNull(),
+    ipMasked: varchar('ip_masked', { length: 64 }).notNull(),
+    path: varchar('path', { length: 200 }).notNull(),
+    referrerHost: varchar('referrer_host', { length: 120 }).notNull().default('Direct'),
+    deviceType: varchar('device_type', { length: 16 }).notNull().default('desktop'),
+    browser: varchar('browser', { length: 32 }).notNull().default('Altele'),
+    os: varchar('os', { length: 32 }).notNull().default('Altele'),
+    isSeoBot: boolean('is_seo_bot').notNull().default(false),
+    statusCode: smallint('status_code').notNull().default(200),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [
+    index('idx_page_visits_created').on(table.createdAt),
+    index('idx_page_visits_bot_created').on(table.isSeoBot, table.createdAt),
+    index('idx_page_visits_visitor_created').on(table.visitorHash, table.createdAt),
+  ],
+);
+
+export const blockedIps = pgTable(
+  'blocked_ips',
+  {
+    id: serial('id').primaryKey(),
+    ipHash: varchar('ip_hash', { length: 64 }).notNull().unique(),
+    ipMasked: varchar('ip_masked', { length: 64 }).notNull(),
+    reason: varchar('reason', { length: 120 }).notNull(),
+    source: varchar('source', { length: 20 }).notNull().default('auto'),
+    hitsBlocked: integer('hits_blocked').notNull().default(1),
+    expiresAt: timestamp('expires_at', { withTimezone: true }),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [index('idx_blocked_ips_expires').on(table.expiresAt)],
+);
+
+export const botEvents = pgTable(
+  'bot_events',
+  {
+    id: serial('id').primaryKey(),
+    ipHash: varchar('ip_hash', { length: 64 }).notNull(),
+    ipMasked: varchar('ip_masked', { length: 64 }).notNull(),
+    rule: varchar('rule', { length: 40 }).notNull(),
+    path: varchar('path', { length: 200 }).notNull(),
+    method: varchar('method', { length: 10 }).notNull(),
+    userAgent: varchar('user_agent', { length: 255 }).notNull().default(''),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [
+    index('idx_bot_events_created').on(table.createdAt),
+    index('idx_bot_events_rule').on(table.rule),
+  ],
+);
+
+export const phoneNumbersRelations = relations(phoneNumbers, ({ many }) => ({
+  reports: many(reports),
+}));
+
+export const reportsRelations = relations(reports, ({ one, many }) => ({
+  phoneNumber: one(phoneNumbers, {
+    fields: [reports.phoneId],
+    references: [phoneNumbers.id],
+  }),
+  votes: many(reportVotes),
+}));
+
+export const reportVotesRelations = relations(reportVotes, ({ one }) => ({
+  report: one(reports, {
+    fields: [reportVotes.reportId],
+    references: [reports.id],
+  }),
+}));

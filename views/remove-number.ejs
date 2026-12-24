@@ -1,0 +1,137 @@
+<%- include('partials/head') %>
+<%- include('partials/header') %>
+
+<main class="flex-1">
+  <section class="bg-gradient-to-b from-[#111827] to-[#0d1321] border-b border-slate-800/90">
+    <div class="max-w-4xl mx-auto px-4 sm:px-6 py-10">
+      <nav aria-label="Breadcrumb" class="text-xs text-slate-400 flex items-center gap-2">
+        <a href="/" class="hover:text-blue-400">Acasă</a>
+        <span aria-hidden="true">/</span>
+        <span class="text-slate-200">Șterge număr (GDPR)</span>
+      </nav>
+      <h1 class="mt-3 font-display text-3xl sm:text-4xl font-extrabold tracking-tight text-white">
+        Solicitare ștergere număr personal (GDPR)
+      </h1>
+      <p class="mt-2 text-base text-slate-400 leading-relaxed">
+        Dacă numărul tău personal de telefon a fost listat din greșeală sau conține comentarii cu date personale, poți solicita eliminarea acestuia în baza Art. 17 din Regulamentul (UE) 2016/679 (GDPR).
+      </p>
+    </div>
+  </section>
+
+  <section class="max-w-4xl mx-auto px-4 sm:px-6 py-10">
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+      <div class="lg:col-span-7 bg-[#111827] border border-slate-800 rounded-xl p-6 sm:p-8">
+        <% if (formSuccess) { %>
+        <div role="status" class="mb-6 rounded-lg border border-emerald-800/80 bg-emerald-950/60 px-4 py-3 text-sm text-emerald-200">
+          <%= formSuccess %>
+        </div>
+        <% } %>
+
+        <% if (formError) { %>
+        <div role="alert" class="mb-6 rounded-lg border border-red-800/80 bg-red-950/60 px-4 py-3 text-sm text-red-200">
+          <%= formError %>
+        </div>
+        <% } %>
+
+        <form action="/sterge-numar" method="POST" class="space-y-5">
+          <!-- Token criptografic + JS proof anti-bot -->
+          <input type="hidden" name="_bot_sig" value="<%= botToken %>" />
+          <input type="hidden" name="_bot_js" value="" />
+          <!-- Honeypot ascuns -->
+          <div class="hidden" aria-hidden="true">
+            <label for="company_fax">Nu completa</label>
+            <input id="company_fax" name="company_fax" type="text" tabindex="-1" autocomplete="off" />
+          </div>
+
+          <div>
+            <label for="gdpr-phone" class="block text-sm font-semibold text-slate-200">Numărul de telefon solicitat spre ștergere</label>
+            <input
+              id="gdpr-phone"
+              name="phone"
+              type="tel"
+              required
+              value="<%= formValues.phone %>"
+              placeholder="Ex: 0722 123 456"
+              class="mt-1.5 w-full h-11 px-3.5 rounded-lg border border-slate-700 bg-[#090d16] font-mono-num text-sm text-white placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+            />
+          </div>
+
+          <div>
+            <label for="gdpr-name" class="block text-sm font-semibold text-slate-200">Numele solicitantului (titular)</label>
+            <input
+              id="gdpr-name"
+              name="requesterName"
+              type="text"
+              required
+              minlength="3"
+              maxlength="120"
+              value="<%= formValues.requesterName %>"
+              placeholder="Nume și prenume"
+              class="mt-1.5 w-full h-11 px-3.5 rounded-lg border border-slate-700 bg-[#090d16] text-sm text-white placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+            />
+          </div>
+
+          <div>
+            <label for="gdpr-email" class="block text-sm font-semibold text-slate-200">Adresă de email pentru confirmare</label>
+            <input
+              id="gdpr-email"
+              name="requesterEmail"
+              type="email"
+              required
+              maxlength="160"
+              value="<%= formValues.requesterEmail %>"
+              placeholder="nume@exemplu.ro"
+              class="mt-1.5 w-full h-11 px-3.5 rounded-lg border border-slate-700 bg-[#090d16] text-sm text-white placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+            />
+          </div>
+
+          <div>
+            <label for="gdpr-reason" class="block text-sm font-semibold text-slate-200">Motivul solicitării</label>
+            <textarea
+              id="gdpr-reason"
+              name="reason"
+              rows="4"
+              required
+              minlength="15"
+              maxlength="1000"
+              placeholder="Explică pe scurt de ce soliciți ștergerea (ex: număr personal al unei persoane fizice, număr compromis prin spoofing, comentarii eronate)."
+              class="mt-1.5 w-full rounded-lg border border-slate-700 bg-[#090d16] px-3.5 py-2.5 text-sm text-white placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+            ><%= formValues.reason %></textarea>
+          </div>
+
+          <% if (turnstileEnabled) { %>
+          <div class="cf-turnstile" data-sitekey="<%= turnstileSiteKey %>" data-theme="dark"></div>
+          <% } %>
+
+          <button
+            type="submit"
+            class="w-full h-11 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-sm font-semibold transition-colors cursor-pointer shadow-sm shadow-blue-950/60"
+          >
+            Trimite solicitarea GDPR
+          </button>
+        </form>
+      </div>
+
+      <aside class="lg:col-span-5 space-y-5">
+        <div class="bg-[#111827] border border-slate-800 rounded-xl p-6">
+          <h2 class="font-display text-base font-bold text-white">Ce se întâmplă după trimitere?</h2>
+          <ol class="mt-3 space-y-2.5 text-sm text-slate-400 list-decimal list-inside">
+            <li>Cererea ajunge direct în coada de moderare GDPR.</li>
+            <li>La aprobare, toate comentariile asociate sunt șterse permanent.</li>
+            <li>Pagina numărului este trecută imediat pe <code class="font-mono-num text-xs text-slate-200">noindex</code>, exclusă din sitemap și blocată pentru raportări viitoare.</li>
+          </ol>
+        </div>
+
+        <div class="bg-[#111827] border border-slate-800 rounded-xl p-6 text-sm text-slate-400">
+          <p class="font-semibold text-white">Contact direct DPO / GDPR</p>
+          <p class="mt-1.5 leading-relaxed">
+            Pentru solicitări oficiale din partea autorităților sau clarificări suplimentare ne poți scrie la
+            <span class="font-mono-num text-slate-200 font-medium"><%= contactEmail %></span>.
+          </p>
+        </div>
+      </aside>
+    </div>
+  </section>
+</main>
+
+<%- include('partials/footer') %>

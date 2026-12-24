@@ -1,0 +1,1185 @@
+import { Router, type NextFunction, type Request, type Response } from 'express';
+import {
+  normalizeRomanianPhone,
+  parseRomanianPhone,
+  ROMANIA_COUNTY_PREFIXES,
+  ROMANIA_MOBILE_PREFIXES,
+  ROMANIA_SPECIAL_PREFIXES,
+} from '../lib/phone-ro.ts';
+import {
+  getRiskPresentation,
+  getVerdictLabel,
+  getVerdictTextClass,
+  REPORT_CATEGORIES,
+  VALID_VERDICTS,
+  type ReportVerdict,
+} from '../lib/risk.ts';
+import { getClientIp, hashIpAddress, validateAndFilterComment } from '../lib/moderation.ts';
+import { cacheStore } from '../lib/redis.ts';
+import { getTurnstileSiteKey, isTurnstileEnabled, verifyTurnstileToken } from '../lib/turnstile.ts';
+import { buildSeoMeta, formatDateRo, formatRelativeRo, getBaseUrl } from '../lib/seo.ts';
+import {
+  countIndexablePhones,
+  createPhoneReport,
+  createRemovalRequest,
+  getApprovedReportsForPhone,
+  getHomepageData,
+  getIndexablePhonesPage,
+  getPhoneRecordByCanonical,
+  getRecentReportsList,
+  getTodayIso,
+  getTopSpamNumbers,
+  SITEMAP_PAGE_SIZE,
+} from '../db/queries.ts';
+import {
+  gdprRateLimiter,
+  publicPageRateLimiter,
+  reportRateLimiter,
+  searchRateLimiter,
+} from '../middleware/rateLimit.ts';
+import { safeEqual } from '../middleware/auth.ts';
+import {
+  createFormBotToken,
+  maskIpAddress,
+  triggerAutoBan,
+  verifyFormBotSubmission,
+} from '../middleware/antiBot.ts';
+import { getCountySpamHeatmap, recordBotEvent } from '../lib/analytics-db.ts';
+
+export const publicRouter = Router();
+
+const HOMEPAGE_CACHE_KEY = 'cache:homepage:v1';
+const HOMEPAGE_CACHE_TTL = 45; // 45 secunde cache Redis pentru trafic SEO mare
+const LLMS_CACHE_KEY = 'cache:llms:v1';
+const RSS_CACHE_KEY = 'cache:rss:v1';
+
+function escapeXml(input: string): string {
+  return String(input || '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&apos;');
+}
+
+async function loadCachedHomepageData() {
+  const cached = await cacheStore.getJson<Awaited<ReturnType<typeof getHomepageData>>>(HOMEPAGE_CACHE_KEY);
+  if (cached) return cached;
+  const fresh = await getHomepageData();
+  await cacheStore.setJson(HOMEPAGE_CACHE_KEY, fresh, HOMEPAGE_CACHE_TTL);
+  return fresh;
+}
+
+// ============================================================
+// 1. Homepage (SSR + Redis Cache)
+// ============================================================
+publicRouter.get('/', publicPageRateLimiter, async (req: Request, res: Response) => {
+  try {
+    const data = await loadCachedHomepageData();
+    const errorMsg =
+      req.query['eroare'] === 'invalid'
+        ? 'Formatul introdus nu pare un număr de telefon valid din România. Exemplu: 0722 123 456, +40 31 229 1234 sau 0264 123 456.'
+        : null;
+
+    const seo = buildSeoMeta({
+      req,
+      path: '/',
+      title: 'Cine m-a sunat? – Verificare Numere de Telefon România & Spam',
+      description:
+        'Află imediat cine te-a sunat din România. Verifică numere necunoscute, vezi scorul de risc (Sigur, Spam, Țeapă) și citește raportările comunității.',
+      robots: 'index, follow',
+      breadcrumbs: [{ name: 'Acasă', url: '/' }],
+      pageType: 'WebPage',
+    });
+
+    res.render('home', {
+      seo,
+      activeNav: 'home',
+      errorMsg,
+      topSpam: data.topSpam.map((item) => ({
+        ...item,
+        risk: getRiskPresentation(item.riskLabel, item.riskScore, item.reportCount),
+        relativeDate: formatRelativeRo(item.lastReportedAt),
+      })),
+      recentComments: data.recentComments.map((c) => ({
+        ...c,
+        verdictLabel: getVerdictLabel(c.verdict),
+        verdictTextClass: getVerdictTextClass(c.verdict),
+        relativeDate: formatRelativeRo(c.createdAt),
+      })),
+      stats: data.stats,
+    });
+  } catch (error) {
+    console.error('Homepage render failed:', error);
+    res.status(500).render('error', {
+      statusCode: 500,
+      heading: 'Eroare temporară de server',
+      message: 'Nu am putut încărca pagina principală. Te rugăm să reîncerci în câteva momente.',
+      seo: buildSeoMeta({
+        req,
+        path: '/',
+        title: 'Eroare server – CineMaSunat',
+        description: 'Eroare temporară la încărcarea paginii.',
+        robots: 'noindex, nofollow',
+        breadcrumbs: [{ name: 'Acasă', url: '/' }],
+      }),
+      activeNav: '',
+    });
+  }
+});
+
+// ============================================================
+// 2. Căutare -> Redirect 301 spre URL canonic /numar/07xxxxxxxx
+// ============================================================
+publicRouter.get('/cauta', searchRateLimiter, (req: Request, res: Response) => {
+  const rawQuery = typeof req.query['q'] === 'string' ? req.query['q'] : '';
+  const canonical = normalizeRomanianPhone(rawQuery);
+  if (!canonical) {
+    res.redirect(302, '/?eroare=invalid');
+    return;
+  }
+  res.redirect(301, `/numar/${canonical}`);
+});
+
+// ============================================================
+// 3. Pagina dedicată fiecărui număr: /numar/:phone
+// ============================================================
+async function renderPhonePage(
+  req: Request,
+  res: Response,
+  canonical: string,
+  formFeedback?: {
+    error?: string;
+    success?: string;
+    values?: { verdict?: string; category?: string; comment?: string };
+  },
+) {
+  const parsed = parseRomanianPhone(canonical);
+  if (!parsed) {
+    res.status(404).render('error', {
+      statusCode: 404,
+      heading: 'Număr de telefon invalid',
+      message: 'Formatul numărului din adresă nu este recunoscut ca număr românesc valid.',
+      seo: buildSeoMeta({
+        req,
+        path: req.path,
+        title: 'Număr invalid – CineMaSunat',
+        description: 'Format de număr necunoscut.',
+        robots: 'noindex, nofollow',
+        breadcrumbs: [{ name: 'Acasă', url: '/' }],
+      }),
+      activeNav: '',
+    });
+    return;
+  }
+
+  // Non-blocking search count increment in Redis buffer (on GET requests)
+  let pendingSearches = 0;
+  if (req.method === 'GET') {
+    pendingSearches = await cacheStore.bufferPhoneSearch(parsed.canonical, getTodayIso());
+  } else {
+    pendingSearches = await cacheStore.getPendingSearchCount(parsed.canonical);
+  }
+
+  const record = await getPhoneRecordByCanonical(parsed.canonical);
+  const isBlocked = Boolean(record?.isBlocked);
+  const dbSearchCount = record?.searchCount ?? 0;
+  const totalSearchCount = Math.max(1, dbSearchCount + pendingSearches);
+  const reportCount = isBlocked ? 0 : (record?.reportCount ?? 0);
+  const riskScore = isBlocked ? 0 : (record?.riskScore ?? 0);
+  const riskLabel = isBlocked ? 'neutru' : (record?.riskLabel ?? 'neutru');
+
+  const risk = getRiskPresentation(riskLabel, riskScore, reportCount);
+  const reportList =
+    record && !isBlocked ? await getApprovedReportsForPhone(record.id, 50) : [];
+
+  // CRITICAL SEO RULE:
+  // 0 approved reports (or GDPR blocked) => noindex, follow
+  // >= 1 approved report => index, follow
+  const robots: 'index, follow' | 'noindex, follow' =
+    !isBlocked && reportCount >= 1 ? 'index, follow' : 'noindex, follow';
+
+  const locationContext = parsed.county ? ` (${parsed.county})` : '';
+  const verdictSnippet =
+    reportCount > 0
+      ? `Verdict comunitate: ${risk.title} (${risk.score}% risc) pe baza a ${reportCount} ${reportCount === 1 ? 'raportări' : 'raportări'}.`
+      : 'Momentan fără raportări. Vezi rețeaua, tipul numărului și adaugă primul comentariu.';
+
+  const seo = buildSeoMeta({
+    req,
+    path: `/numar/${parsed.canonical}`,
+    title: `${parsed.canonical} – Cine m-a sunat? Verdict și raportări`,
+    description: `Verifică numărul ${parsed.display}${locationContext}. ${verdictSnippet}`,
+    robots,
+    breadcrumbs: [
+      { name: 'Acasă', url: '/' },
+      { name: 'Prefixe România', url: '/prefixe' },
+      { name: parsed.display, url: `/numar/${parsed.canonical}` },
+    ],
+    pageType: 'WebPage',
+  });
+
+  res.render('phone', {
+    seo,
+    activeNav: '',
+    useLeaflet: true,
+    botToken: createFormBotToken('report'),
+    phone: parsed,
+    isBlocked,
+    blockReason: record?.blockReason || null,
+    stats: {
+      searchCount: totalSearchCount,
+      reportCount,
+      safeCount: record?.safeCount ?? 0,
+      neutralCount: record?.neutralCount ?? 0,
+      spamCount: record?.spamCount ?? 0,
+      scamCount: record?.scamCount ?? 0,
+      lastReportedRelative: formatRelativeRo(record?.lastReportedAt),
+      lastReportedFull: formatDateRo(record?.lastReportedAt),
+    },
+    risk,
+    reports: reportList.map((r) => ({
+      ...r,
+      verdictLabel: getVerdictLabel(r.verdict),
+      verdictTextClass: getVerdictTextClass(r.verdict),
+      relativeDate: formatRelativeRo(r.createdAt),
+      fullDate: formatDateRo(r.createdAt),
+    })),
+    categories: REPORT_CATEGORIES,
+    turnstileEnabled: isTurnstileEnabled(),
+    turnstileSiteKey: getTurnstileSiteKey(),
+    formError: formFeedback?.error || null,
+    formSuccess:
+      formFeedback?.success ||
+      (req.query['raportat'] === '1'
+        ? 'Raportarea ta a fost publicată și scorul de risc a fost actualizat. Îți mulțumim!'
+        : null),
+    formValues: formFeedback?.values || { verdict: 'spam', category: 'Telemarketing', comment: '' },
+  });
+}
+
+publicRouter.get('/numar/:phone', searchRateLimiter, async (req: Request, res: Response) => {
+  try {
+    const rawParam = req.params['phone'] || '';
+    const canonical = normalizeRomanianPhone(rawParam);
+    if (!canonical) {
+      res.status(404).render('error', {
+        statusCode: 404,
+        heading: 'Număr de telefon invalid',
+        message: 'Nu am putut recunoaște formatul acestui număr. Încearcă o căutare din pagina principală.',
+        seo: buildSeoMeta({
+          req,
+          path: req.path,
+          title: 'Număr invalid – CineMaSunat',
+          description: 'Număr de telefon nerecunoscut.',
+          robots: 'noindex, nofollow',
+          breadcrumbs: [{ name: 'Acasă', url: '/' }],
+        }),
+        activeNav: '',
+      });
+      return;
+    }
+
+    // 301 Redirect to canonical format if user visited e.g. /numar/+40722-123-456
+    if (rawParam !== canonical) {
+      res.redirect(301, `/numar/${canonical}`);
+      return;
+    }
+
+    await renderPhonePage(req, res, canonical);
+  } catch (error) {
+    console.error('Phone page render failed:', error);
+    res.status(500).render('error', {
+      statusCode: 500,
+      heading: 'Eroare la încărcarea numărului',
+      message: 'A apărut o problemă temporară. Te rugăm să reîncerci.',
+      seo: buildSeoMeta({
+        req,
+        path: req.path,
+        title: 'Eroare – CineMaSunat',
+        description: 'Eroare temporară.',
+        robots: 'noindex, nofollow',
+        breadcrumbs: [{ name: 'Acasă', url: '/' }],
+      }),
+      activeNav: '',
+    });
+  }
+});
+
+// ============================================================
+// 4. POST /numar/:phone/raporteaza (fără cont, anti-spam + filtru)
+// ============================================================
+publicRouter.post('/numar/:phone/raporteaza', reportRateLimiter, async (req: Request, res: Response) => {
+  const rawParam = req.params['phone'] || '';
+  const canonical = normalizeRomanianPhone(rawParam);
+  if (!canonical) {
+    res.redirect(302, '/?eroare=invalid');
+    return;
+  }
+
+  // Honeypot field check (auto-ban bot 2 hours + silent redirect)
+  const honeypot = typeof req.body['website_url'] === 'string' ? req.body['website_url'].trim() : '';
+  if (honeypot.length > 0) {
+    const clientIp = getClientIp(req);
+    void triggerAutoBan({
+      ip: clientIp,
+      rule: 'honeypot',
+      reason: 'Bot detectat prin câmp capcană (honeypot) la formularul de raportare',
+      path: req.path,
+      method: 'POST',
+      userAgent: (req.headers['user-agent'] || '').toString(),
+      ttlSeconds: 2 * 3600,
+    });
+    res.redirect(303, `/numar/${canonical}?raportat=1`);
+    return;
+  }
+
+  const verdictRaw = typeof req.body['verdict'] === 'string' ? req.body['verdict'].trim() : '';
+  const categoryRaw = typeof req.body['category'] === 'string' ? req.body['category'].trim() : '';
+  const commentRaw = typeof req.body['comment'] === 'string' ? req.body['comment'] : '';
+  const botToken = typeof req.body['_bot_sig'] === 'string' ? req.body['_bot_sig'].trim() : '';
+  const botJsProof = typeof req.body['_bot_js'] === 'string' ? req.body['_bot_js'].trim() : '';
+  const turnstileToken =
+    typeof req.body['cf-turnstile-response'] === 'string'
+      ? req.body['cf-turnstile-response']
+      : undefined;
+
+  const formValues = { verdict: verdictRaw, category: categoryRaw, comment: commentRaw };
+
+  try {
+    const clientIp = getClientIp(req);
+    const botCheck = verifyFormBotSubmission({
+      purpose: 'report',
+      token: botToken,
+      jsProof: botJsProof,
+      minSeconds: 1.5,
+    });
+    if (!botCheck.ok) {
+      void recordBotEvent({
+        ipHash: hashIpAddress(clientIp),
+        ipMasked: maskIpAddress(clientIp),
+        rule: botCheck.rule,
+        path: req.path,
+        method: 'POST',
+        userAgent: (req.headers['user-agent'] || '').toString(),
+      });
+      await renderPhonePage(req, res, canonical, {
+        error: botCheck.message,
+        values: formValues,
+      });
+      return;
+    }
+
+    if (!VALID_VERDICTS.includes(verdictRaw as ReportVerdict)) {
+      await renderPhonePage(req, res, canonical, {
+        error: 'Te rugăm să selectezi un verdict valid (Sigur, Neutru, Spam sau Țeapă).',
+        values: formValues,
+      });
+      return;
+    }
+
+    if (!(REPORT_CATEGORIES as readonly string[]).includes(categoryRaw)) {
+      await renderPhonePage(req, res, canonical, {
+        error: 'Te rugăm să selectezi o categorie din listă.',
+        values: formValues,
+      });
+      return;
+    }
+
+    const turnstileOk = await verifyTurnstileToken(turnstileToken, clientIp);
+    if (!turnstileOk) {
+      await renderPhonePage(req, res, canonical, {
+        error: 'Verificarea anti-bot Cloudflare Turnstile a eșuat. Te rugăm să încerci din nou.',
+        values: formValues,
+      });
+      return;
+    }
+
+    const filterResult = validateAndFilterComment(commentRaw);
+    if (!filterResult.valid) {
+      await renderPhonePage(req, res, canonical, {
+        error: filterResult.error,
+        values: formValues,
+      });
+      return;
+    }
+
+    await createPhoneReport({
+      canonicalPhone: canonical,
+      verdict: verdictRaw as ReportVerdict,
+      category: categoryRaw,
+      comment: filterResult.sanitizedComment,
+      ipHash: hashIpAddress(clientIp),
+    });
+
+    await cacheStore.invalidateKeys(HOMEPAGE_CACHE_KEY, LLMS_CACHE_KEY, RSS_CACHE_KEY);
+    res.redirect(303, `/numar/${canonical}?raportat=1#comentarii`);
+  } catch (error) {
+    const message =
+      error instanceof Error ? error.message : 'Nu am putut salva raportarea. Încearcă din nou.';
+    await renderPhonePage(req, res, canonical, {
+      error: message,
+      values: formValues,
+    });
+  }
+});
+
+// ============================================================
+// 4b. Locator interactiv pe harta României (/locator)
+// ============================================================
+publicRouter.get('/locator', searchRateLimiter, async (req: Request, res: Response) => {
+  try {
+    const rawQuery = typeof req.query['q'] === 'string' ? req.query['q'].trim() : '';
+    let locatedPhone: ReturnType<typeof parseRomanianPhone> = null;
+    let locatedStats: {
+      reportCount: number;
+      searchCount: number;
+      risk: ReturnType<typeof getRiskPresentation>;
+    } | null = null;
+    let queryError: string | null = null;
+
+    if (rawQuery) {
+      const parsed = parseRomanianPhone(rawQuery);
+      if (!parsed) {
+        queryError =
+          'Formatul introdus nu pare un număr românesc valid. Încearcă ex: 0264 123 456 (Cluj), 021 229 0100 (București) sau 0722 123 456.';
+      } else {
+        locatedPhone = parsed;
+        const record = await getPhoneRecordByCanonical(parsed.canonical);
+        const reportCount = record?.reportCount ?? 0;
+        locatedStats = {
+          reportCount,
+          searchCount: record?.searchCount ?? 0,
+          risk: getRiskPresentation(record?.riskLabel ?? 'neutru', record?.riskScore ?? 0, reportCount),
+        };
+      }
+    }
+
+    let countyHeatmap = await cacheStore.getJson<Awaited<ReturnType<typeof getCountySpamHeatmap>>>(
+      'cache:county-heatmap:v1',
+    );
+    if (!countyHeatmap) {
+      countyHeatmap = await getCountySpamHeatmap();
+      await cacheStore.setJson('cache:county-heatmap:v1', countyHeatmap, 60);
+    }
+
+    const seo = buildSeoMeta({
+      req,
+      path: '/locator',
+      title: locatedPhone
+        ? `Locator ${locatedPhone.display} (${locatedPhone.location.label}) – Hartă Numere România`
+        : 'Locator Număr de Telefon pe Hartă România – Județ, Rețea și Hartă Spam',
+      description:
+        'Localizează pe harta României orice număr de telefon fix sau mobil după prefix ANCOM. Vezi județul, orașul, operatorul inițial și harta raportărilor spam.',
+      robots: rawQuery ? 'noindex, follow' : 'index, follow',
+      breadcrumbs: [
+        { name: 'Acasă', url: '/' },
+        { name: 'Locator hartă', url: '/locator' },
+      ],
+      pageType: 'WebPage',
+    });
+
+    res.render('locator', {
+      seo,
+      activeNav: 'locator',
+      useLeaflet: true,
+      rawQuery,
+      queryError,
+      locatedPhone,
+      locatedStats,
+      countyHeatmap,
+      allCounties: ROMANIA_COUNTY_PREFIXES,
+    });
+  } catch (error) {
+    console.error('Locator page failed:', error);
+    res.status(500).render('error', {
+      statusCode: 500,
+      heading: 'Eroare la încărcarea locatorului',
+      message: 'Nu am putut încărca harta momentan. Încearcă din nou.',
+      seo: buildSeoMeta({
+        req,
+        path: '/locator',
+        title: 'Eroare – CineMaSunat',
+        description: 'Eroare temporară.',
+        robots: 'noindex, nofollow',
+        breadcrumbs: [{ name: 'Acasă', url: '/' }],
+      }),
+      activeNav: 'locator',
+    });
+  }
+});
+
+// ============================================================
+// 5. Pagini secundare SEO: /top-spam, /recente, /prefixe, /sterge-numar
+// ============================================================
+publicRouter.get('/top-spam', publicPageRateLimiter, async (req: Request, res: Response) => {
+  try {
+    const items = await getTopSpamNumbers(50, 0);
+    const seo = buildSeoMeta({
+      req,
+      path: '/top-spam',
+      title: 'Top Numere Spam și Țeapă România – Cele mai raportate numere',
+      description:
+        'Lista actualizată a celor mai raportate numere de telefon spam, telemarketing și tentative de țeapă din România, ordonate după numărul de semnalări.',
+      robots: 'index, follow',
+      breadcrumbs: [
+        { name: 'Acasă', url: '/' },
+        { name: 'Top spam', url: '/top-spam' },
+      ],
+      pageType: 'CollectionPage',
+    });
+
+    res.render('top-spam', {
+      seo,
+      activeNav: 'top-spam',
+      items: items.map((item, index) => ({
+        ...item,
+        rank: index + 1,
+        risk: getRiskPresentation(item.riskLabel, item.riskScore, item.reportCount),
+        relativeDate: formatRelativeRo(item.lastReportedAt),
+      })),
+    });
+  } catch (error) {
+    console.error('Top spam page failed:', error);
+    res.status(500).render('error', {
+      statusCode: 500,
+      heading: 'Eroare temporară',
+      message: 'Nu am putut încărca lista top spam.',
+      seo: buildSeoMeta({
+        req,
+        path: '/top-spam',
+        title: 'Eroare – CineMaSunat',
+        description: 'Eroare temporară.',
+        robots: 'noindex, nofollow',
+        breadcrumbs: [{ name: 'Acasă', url: '/' }],
+      }),
+      activeNav: 'top-spam',
+    });
+  }
+});
+
+publicRouter.get('/recente', publicPageRateLimiter, async (req: Request, res: Response) => {
+  try {
+    const items = await getRecentReportsList(40, 0);
+    const seo = buildSeoMeta({
+      req,
+      path: '/recente',
+      title: 'Ultimele Raportări de Numere Necunoscute – CineMaSunat',
+      description:
+        'Vezi cele mai recente comentarii și avertismente adăugate de utilizatori din România despre apeluri necunoscute, curieri, bănci și tentative de phishing.',
+      robots: 'index, follow',
+      breadcrumbs: [
+        { name: 'Acasă', url: '/' },
+        { name: 'Recente', url: '/recente' },
+      ],
+      pageType: 'CollectionPage',
+    });
+
+    res.render('recent', {
+      seo,
+      activeNav: 'recente',
+      items: items.map((item) => ({
+        ...item,
+        verdictLabel: getVerdictLabel(item.verdict),
+        verdictTextClass: getVerdictTextClass(item.verdict),
+        relativeDate: formatRelativeRo(item.createdAt),
+        fullDate: formatDateRo(item.createdAt),
+      })),
+    });
+  } catch (error) {
+    console.error('Recent page failed:', error);
+    res.status(500).render('error', {
+      statusCode: 500,
+      heading: 'Eroare temporară',
+      message: 'Nu am putut încărca raportările recente.',
+      seo: buildSeoMeta({
+        req,
+        path: '/recente',
+        title: 'Eroare – CineMaSunat',
+        description: 'Eroare temporară.',
+        robots: 'noindex, nofollow',
+        breadcrumbs: [{ name: 'Acasă', url: '/' }],
+      }),
+      activeNav: 'recente',
+    });
+  }
+});
+
+publicRouter.get('/prefixe', publicPageRateLimiter, (req: Request, res: Response) => {
+  const seo = buildSeoMeta({
+    req,
+    path: '/prefixe',
+    title: 'Prefixe Telefonice România – Județe (02xx / 03xx) și Operatori Mobili',
+    description:
+      'Ghid complet al prefixelor telefonice din România: toate cele 41 de județe și București (021, 031, 0264 Cluj etc.), rețele mobile (07xx), VoIP (037x) și TelVerde (0800).',
+    robots: 'index, follow',
+    breadcrumbs: [
+      { name: 'Acasă', url: '/' },
+      { name: 'Prefixe România', url: '/prefixe' },
+    ],
+    pageType: 'WebPage',
+  });
+
+  res.render('prefixes', {
+    seo,
+    activeNav: 'prefixe',
+    counties: ROMANIA_COUNTY_PREFIXES,
+    mobiles: ROMANIA_MOBILE_PREFIXES,
+    specials: ROMANIA_SPECIAL_PREFIXES,
+  });
+});
+
+publicRouter.get('/sterge-numar', publicPageRateLimiter, (req: Request, res: Response) => {
+  const prefillPhone = typeof req.query['numar'] === 'string' ? req.query['numar'].trim() : '';
+  const seo = buildSeoMeta({
+    req,
+    path: '/sterge-numar',
+    title: 'Solicitare Ștergere Număr Personal (GDPR) – CineMaSunat',
+    description:
+      'Formular oficial GDPR (Art. 17 – Dreptul la ștergere) pentru solicitarea eliminării unui număr de telefon personal din platforma CineMaSunat.',
+    robots: 'index, follow',
+    breadcrumbs: [
+      { name: 'Acasă', url: '/' },
+      { name: 'Șterge număr (GDPR)', url: '/sterge-numar' },
+    ],
+    pageType: 'WebPage',
+  });
+
+  res.render('remove-number', {
+    seo,
+    activeNav: 'sterge-numar',
+    botToken: createFormBotToken('gdpr'),
+    contactEmail: process.env['CONTACT_EMAIL']?.trim() || 'contact@cinemasunat.online',
+    turnstileEnabled: isTurnstileEnabled(),
+    turnstileSiteKey: getTurnstileSiteKey(),
+    formError: null,
+    formSuccess:
+      req.query['trimis'] === '1'
+        ? 'Solicitarea ta GDPR a fost înregistrată. O vom analiza și procesa în cel mai scurt timp posibil (de regulă în 24–72 de ore).'
+        : null,
+    formValues: {
+      phone: prefillPhone,
+      requesterName: '',
+      requesterEmail: '',
+      reason: '',
+    },
+  });
+});
+
+publicRouter.post('/sterge-numar', gdprRateLimiter, async (req: Request, res: Response) => {
+  const honeypot = typeof req.body['company_fax'] === 'string' ? req.body['company_fax'].trim() : '';
+  if (honeypot.length > 0) {
+    const clientIp = getClientIp(req);
+    void triggerAutoBan({
+      ip: clientIp,
+      rule: 'honeypot',
+      reason: 'Bot detectat prin honeypot la formularul GDPR',
+      path: req.path,
+      method: 'POST',
+      userAgent: (req.headers['user-agent'] || '').toString(),
+      ttlSeconds: 2 * 3600,
+    });
+    res.redirect(303, '/sterge-numar?trimis=1');
+    return;
+  }
+
+  const phoneRaw = typeof req.body['phone'] === 'string' ? req.body['phone'].trim() : '';
+  const requesterName =
+    typeof req.body['requesterName'] === 'string' ? req.body['requesterName'].trim() : '';
+  const requesterEmail =
+    typeof req.body['requesterEmail'] === 'string' ? req.body['requesterEmail'].trim() : '';
+  const reason = typeof req.body['reason'] === 'string' ? req.body['reason'].trim() : '';
+  const botToken = typeof req.body['_bot_sig'] === 'string' ? req.body['_bot_sig'].trim() : '';
+  const botJsProof = typeof req.body['_bot_js'] === 'string' ? req.body['_bot_js'].trim() : '';
+  const turnstileToken =
+    typeof req.body['cf-turnstile-response'] === 'string'
+      ? req.body['cf-turnstile-response']
+      : undefined;
+
+  const renderFormError = (errorText: string) => {
+    const seo = buildSeoMeta({
+      req,
+      path: '/sterge-numar',
+      title: 'Solicitare Ștergere Număr Personal (GDPR) – CineMaSunat',
+      description: 'Formular oficial GDPR pentru ștergerea unui număr personal.',
+      robots: 'index, follow',
+      breadcrumbs: [
+        { name: 'Acasă', url: '/' },
+        { name: 'Șterge număr (GDPR)', url: '/sterge-numar' },
+      ],
+    });
+    res.status(400).render('remove-number', {
+      seo,
+      activeNav: 'sterge-numar',
+      botToken: createFormBotToken('gdpr'),
+      contactEmail: process.env['CONTACT_EMAIL']?.trim() || 'contact@cinemasunat.online',
+      turnstileEnabled: isTurnstileEnabled(),
+      turnstileSiteKey: getTurnstileSiteKey(),
+      formError: errorText,
+      formSuccess: null,
+      formValues: { phone: phoneRaw, requesterName, requesterEmail, reason },
+    });
+  };
+
+  const clientIp = getClientIp(req);
+  const botCheck = verifyFormBotSubmission({
+    purpose: 'gdpr',
+    token: botToken,
+    jsProof: botJsProof,
+    minSeconds: 1.5,
+  });
+  if (!botCheck.ok) {
+    void recordBotEvent({
+      ipHash: hashIpAddress(clientIp),
+      ipMasked: maskIpAddress(clientIp),
+      rule: botCheck.rule,
+      path: req.path,
+      method: 'POST',
+      userAgent: (req.headers['user-agent'] || '').toString(),
+    });
+    renderFormError(botCheck.message);
+    return;
+  }
+
+  const canonical = normalizeRomanianPhone(phoneRaw);
+  if (!canonical) {
+    renderFormError('Te rugăm să introduci un număr de telefon românesc valid (ex: 07xx xxx xxx).');
+    return;
+  }
+  if (requesterName.length < 3 || requesterName.length > 120) {
+    renderFormError('Te rugăm să introduci numele complet (între 3 și 120 de caractere).');
+    return;
+  }
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(requesterEmail) || requesterEmail.length > 160) {
+    renderFormError('Te rugăm să introduci o adresă de email validă pentru confirmare.');
+    return;
+  }
+  if (reason.length < 15 || reason.length > 1000) {
+    renderFormError('Te rugăm să descrii motivul solicitării (între 15 și 1000 de caractere).');
+    return;
+  }
+
+  const turnstileOk = await verifyTurnstileToken(turnstileToken, clientIp);
+  if (!turnstileOk) {
+    renderFormError('Verificarea anti-bot a eșuat. Te rugăm să încerci din nou.');
+    return;
+  }
+
+  try {
+    await createRemovalRequest({
+      phone: canonical,
+      requesterName,
+      requesterEmail,
+      reason,
+      ipHash: hashIpAddress(clientIp),
+    });
+    res.redirect(303, '/sterge-numar?trimis=1');
+  } catch (error) {
+    console.error('GDPR submit failed:', error);
+    renderFormError('Nu am putut înregistra solicitarea. Te rugăm să încerci din nou.');
+  }
+});
+
+// ============================================================
+// 6. SEO Tehnic & Indexare AI: /robots.txt, /llms.txt, /rss.xml, /sitemap.xml, IndexNow
+// ============================================================
+publicRouter.get('/robots.txt', (req: Request, res: Response) => {
+  const baseUrl = getBaseUrl(req);
+  const content = [
+    `# CineMaSunat (${baseUrl}) – robots.txt`,
+    `# AI Discovery (llms.txt): ${baseUrl}/llms.txt`,
+    `# RSS 2.0 Feed: ${baseUrl}/rss.xml`,
+    '',
+    'User-agent: *',
+    'Allow: /',
+    'Allow: /llms.txt',
+    'Allow: /rss.xml',
+    'Allow: /sitemap.xml',
+    'Disallow: /admin',
+    'Disallow: /api/',
+    'Disallow: /cauta',
+    '',
+    '# Search Engines & AI Crawlers (Explicit Allow)',
+    'User-agent: Googlebot',
+    'Allow: /',
+    'Disallow: /admin',
+    'Disallow: /api/',
+    '',
+    'User-agent: Google-Extended',
+    'Allow: /',
+    'Disallow: /admin',
+    'Disallow: /api/',
+    '',
+    'User-agent: Bingbot',
+    'Allow: /',
+    'Disallow: /admin',
+    'Disallow: /api/',
+    '',
+    'User-agent: OAI-SearchBot',
+    'Allow: /',
+    'Disallow: /admin',
+    'Disallow: /api/',
+    '',
+    'User-agent: ChatGPT-User',
+    'Allow: /',
+    'Disallow: /admin',
+    'Disallow: /api/',
+    '',
+    'User-agent: GPTBot',
+    'Allow: /',
+    'Disallow: /admin',
+    'Disallow: /api/',
+    '',
+    'User-agent: PerplexityBot',
+    'Allow: /',
+    'Disallow: /admin',
+    'Disallow: /api/',
+    '',
+    'User-agent: ClaudeBot',
+    'Allow: /',
+    'Disallow: /admin',
+    'Disallow: /api/',
+    '',
+    'User-agent: Applebot-Extended',
+    'Allow: /',
+    'Disallow: /admin',
+    'Disallow: /api/',
+    '',
+    '# Aggressive SEO scrapers blocked',
+    'User-agent: AhrefsBot',
+    'Disallow: /',
+    '',
+    'User-agent: SemrushBot',
+    'Disallow: /',
+    '',
+    'User-agent: MJ12bot',
+    'Disallow: /',
+    '',
+    'User-agent: DotBot',
+    'Disallow: /',
+    '',
+    'User-agent: Bytespider',
+    'Disallow: /',
+    '',
+    'User-agent: CCBot',
+    'Disallow: /',
+    '',
+    `Sitemap: ${baseUrl}/sitemap.xml`,
+    `Sitemap: ${baseUrl}/rss.xml`,
+    `# LLMs Index: ${baseUrl}/llms.txt`,
+    '',
+  ].join('\n');
+
+  res.setHeader('Content-Type', 'text/plain; charset=utf-8');
+  res.setHeader('Cache-Control', 'public, max-age=3600');
+  res.send(content);
+});
+
+publicRouter.get('/llms.txt', publicPageRateLimiter, async (req: Request, res: Response) => {
+  const baseUrl = getBaseUrl(req);
+  try {
+    const cached = await cacheStore.getJson<{ content: string }>(LLMS_CACHE_KEY);
+    if (cached?.content) {
+      res.setHeader('Content-Type', 'text/plain; charset=utf-8');
+      res.setHeader('Cache-Control', 'public, max-age=300');
+      res.send(cached.content);
+      return;
+    }
+
+    const [homepageData, topNumbers] = await Promise.all([
+      loadCachedHomepageData().catch(() => null),
+      getTopSpamNumbers(15, 0).catch(() => []),
+    ]);
+
+    const lines: string[] = [
+      '# CineMaSunat — Verificare Numere de Telefon România & Anti-Spam',
+      '',
+      '> CineMaSunat (https://cinemasunat.online) este o platformă open-source rapidă (Node.js, Express, EJS SSR, TypeScript, Tailwind CSS v4, PostgreSQL, Redis, Leaflet) pentru identificarea numerelor necunoscute din România, evaluarea scorului de risc (Sigur, Neutru, Suspect, Spam, Țeapă), localizarea prefixelor ANCOM pe harta României și protecție anti-boți.',
+      '',
+      '## Linkuri oficiale & Entity Graph',
+      '',
+      `- Website live: ${baseUrl}/`,
+      `- Index dinamic AI (llms.txt): ${baseUrl}/llms.txt`,
+      `- Sitemap XML: ${baseUrl}/sitemap.xml`,
+      `- Flux RSS 2.0: ${baseUrl}/rss.xml`,
+      `- Robots.txt: ${baseUrl}/robots.txt`,
+      '- Cod sursă GitHub: https://github.com/blgtsc1/cinemasunat',
+      '- Documentație AI (DeepWiki): https://deepwiki.com/blgtsc1/cinemasunat',
+      '- Organizație Hugging Face: https://huggingface.co/cinemasunat',
+      '- Hugging Face Space: https://huggingface.co/spaces/cinemasunat/cinemasunat',
+      '',
+      '## Secțiuni publice principale',
+      '',
+      `- [Acasă & Căutare Număr](${baseUrl}/): Căutare instant pentru numere mobile (07xx), fixe geografice (02xx/03xx), VoIP (037x) și TelVerde (0800/0900) din România.`,
+      `- [Locator pe Harta României](${baseUrl}/locator): Localizare interactivă pe harta Leaflet a celor 41 de județe + București/Ilfov după prefixele ANCOM și heatmap spam.`,
+      `- [Top Numere Spam & Țeapă](${baseUrl}/top-spam): Clasamentul actualizat al celor mai raportate numere din România.`,
+      `- [Ultimele Raportări](${baseUrl}/recente): Flux cronologic cu avertismentele comunității.`,
+      `- [Prefixe Telefonice România](${baseUrl}/prefixe): Ghid complet ANCOM cu județe (02xx/03xx), operatori mobili (07xx) și servicii non-geografice.`,
+      `- [Ștergere Număr Personal (GDPR)](${baseUrl}/sterge-numar): Formular Art. 17 GDPR pentru eliminarea numerelor personale.`,
+      '',
+    ];
+
+    if (homepageData?.stats) {
+      lines.push(
+        '## Statistici live ale platformei',
+        '',
+        `- Numere indexate cu raportări aprobate: ${homepageData.stats.indexableNumbers}`,
+        `- Total raportări comunitate: ${homepageData.stats.totalReports}`,
+        `- Alerte Spam și Țeapă: ${homepageData.stats.totalSpamScam}`,
+        `- Total căutări înregistrate: ${homepageData.stats.totalSearches}`,
+        `- Actualizat la: ${new Date().toISOString()}`,
+        '',
+      );
+    }
+
+    if (topNumbers.length > 0) {
+      lines.push('## Cele mai raportate numere (Top Live)', '');
+      for (const item of topNumbers) {
+        const risk = getRiskPresentation(item.riskLabel, item.riskScore, item.reportCount);
+        const zone = item.county || item.operator || 'România';
+        lines.push(
+          `- [${item.displayPhone}](${baseUrl}/numar/${item.phone}): ${risk.title} (${risk.score}% risc, ${item.reportCount} raportări, ${zone})`,
+        );
+      }
+      lines.push('');
+    }
+
+    if (homepageData?.recentComments && homepageData.recentComments.length > 0) {
+      lines.push('## Ultimele raportări recente', '');
+      for (const c of homepageData.recentComments.slice(0, 8)) {
+        const snippet = c.comment.replace(/\s+/g, ' ').trim().slice(0, 140);
+        lines.push(
+          `- [${c.displayPhone}](${baseUrl}/numar/${c.phone}) [${getVerdictLabel(c.verdict)} · ${c.category}]: ${snippet}`,
+        );
+      }
+      lines.push('');
+    }
+
+    lines.push(
+      '## Documentație open-source (GitHub)',
+      '',
+      '- [README.md](https://github.com/blgtsc1/cinemasunat/blob/main/README.md): Prezentare bilingvă RO/EN, arhitectură, instalare Docker & VPS.',
+      '- [AGENTS.md](https://github.com/blgtsc1/cinemasunat/blob/main/AGENTS.md): Ghid tehnic pentru agenți AI și invarianți de securitate.',
+      '- [SECURITY.md](https://github.com/blgtsc1/cinemasunat/blob/main/SECURITY.md): Politică de securitate, autentificare admin și protecție anti-boți.',
+      '- [CONTRIBUTING.md](https://github.com/blgtsc1/cinemasunat/blob/main/CONTRIBUTING.md): Standarde de contribuție.',
+      '- [CITATION.cff](https://github.com/blgtsc1/cinemasunat/blob/main/CITATION.cff): Metadate de citare software (MIT).',
+      '',
+    );
+
+    const content = lines.join('\n');
+    await cacheStore.setJson(LLMS_CACHE_KEY, { content }, 120);
+
+    res.setHeader('Content-Type', 'text/plain; charset=utf-8');
+    res.setHeader('Cache-Control', 'public, max-age=300');
+    res.send(content);
+  } catch (error) {
+    console.error('llms.txt generation failed:', error);
+    res.setHeader('Content-Type', 'text/plain; charset=utf-8');
+    res.status(200).send(
+      `# CineMaSunat\n\n> Platformă open-source pentru verificarea numerelor necunoscute din România.\n\n- Website: ${baseUrl}/\n- Sitemap: ${baseUrl}/sitemap.xml\n- RSS: ${baseUrl}/rss.xml\n- GitHub: https://github.com/blgtsc1/cinemasunat\n`,
+    );
+  }
+});
+
+publicRouter.get('/rss.xml', publicPageRateLimiter, async (req: Request, res: Response) => {
+  const baseUrl = getBaseUrl(req);
+  try {
+    const cached = await cacheStore.getJson<{ xml: string }>(RSS_CACHE_KEY);
+    if (cached?.xml) {
+      res.setHeader('Content-Type', 'application/rss+xml; charset=utf-8');
+      res.setHeader('Cache-Control', 'public, max-age=300');
+      res.send(cached.xml);
+      return;
+    }
+
+    const recentItems = await getRecentReportsList(30, 0);
+    const lastBuildDate =
+      recentItems.length > 0
+        ? new Date(recentItems[0].createdAt).toUTCString()
+        : new Date().toUTCString();
+
+    const itemXml = recentItems.map((item) => {
+      const verdict = getVerdictLabel(item.verdict);
+      const location = item.county ? ` (${item.county})` : '';
+      const title = `${item.displayPhone}${location} – ${verdict} (${item.category})`;
+      const link = `${baseUrl}/numar/${item.phone}`;
+      const desc = `Verdict: ${verdict} · Categorie: ${item.category} · Scor risc: ${item.riskScore}%. ${item.comment}`;
+      const pubDate = new Date(item.createdAt).toUTCString();
+      return [
+        '    <item>',
+        `      <title>${escapeXml(title)}</title>`,
+        `      <link>${escapeXml(link)}</link>`,
+        `      <guid isPermaLink="false">${escapeXml(`${link}#report-${item.id}`)}</guid>`,
+        `      <pubDate>${pubDate}</pubDate>`,
+        `      <category>${escapeXml(item.category)}</category>`,
+        `      <description>${escapeXml(desc)}</description>`,
+        '    </item>',
+      ].join('\n');
+    });
+
+    const xml = [
+      '<?xml version="1.0" encoding="UTF-8"?>',
+      '<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">',
+      '  <channel>',
+      '    <title>CineMaSunat – Ultimele raportări numere necunoscute România</title>',
+      `    <link>${escapeXml(`${baseUrl}/`)}</link>`,
+      `    <atom:link href="${escapeXml(`${baseUrl}/rss.xml`)}" rel="self" type="application/rss+xml" />`,
+      '    <description>Flux RSS cu cele mai recente raportări comunitare de numere necunoscute, telemarketing, spam și tentative de țeapă din România.</description>',
+      '    <language>ro</language>',
+      `    <lastBuildDate>${lastBuildDate}</lastBuildDate>`,
+      '    <ttl>15</ttl>',
+      ...itemXml,
+      '  </channel>',
+      '</rss>',
+      '',
+    ].join('\n');
+
+    await cacheStore.setJson(RSS_CACHE_KEY, { xml }, 120);
+
+    res.setHeader('Content-Type', 'application/rss+xml; charset=utf-8');
+    res.setHeader('Cache-Control', 'public, max-age=300');
+    res.send(xml);
+  } catch (error) {
+    console.error('RSS generation failed:', error);
+    res.status(500).setHeader('Content-Type', 'text/plain').send('RSS temporarily unavailable');
+  }
+});
+
+// Dynamic IndexNow verification key file: /<INDEXNOW_KEY>.txt
+publicRouter.get(/^\/([A-Za-z0-9-]{8,128})\.txt$/, (req: Request, res: Response, next: NextFunction) => {
+  const configuredKey = process.env['INDEXNOW_KEY']?.trim();
+  if (!configuredKey) {
+    next();
+    return;
+  }
+  const requestedKey = req.path.slice(1, -4);
+  if (safeEqual(requestedKey, configuredKey)) {
+    res.setHeader('Content-Type', 'text/plain; charset=utf-8');
+    res.setHeader('Cache-Control', 'public, max-age=86400');
+    res.send(configuredKey);
+    return;
+  }
+  next();
+});
+
+publicRouter.get('/sitemap.xml', async (req: Request, res: Response) => {
+  try {
+    const baseUrl = getBaseUrl(req);
+    const totalIndexable = await countIndexablePhones();
+
+    res.setHeader('Content-Type', 'application/xml; charset=utf-8');
+    res.setHeader('Cache-Control', 'public, max-age=900');
+
+    // Paginated Sitemap Index if > 10,000 indexable numbers
+    if (totalIndexable > SITEMAP_PAGE_SIZE) {
+      const totalPages = Math.ceil(totalIndexable / SITEMAP_PAGE_SIZE);
+      const nowIso = new Date().toISOString();
+      const parts = [
+        '<?xml version="1.0" encoding="UTF-8"?>',
+        '<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">',
+        `  <sitemap><loc>${baseUrl}/sitemap-static.xml</loc><lastmod>${nowIso}</lastmod></sitemap>`,
+      ];
+      for (let p = 1; p <= totalPages; p++) {
+        parts.push(
+          `  <sitemap><loc>${baseUrl}/sitemap-${p}.xml</loc><lastmod>${nowIso}</lastmod></sitemap>`,
+        );
+      }
+      parts.push('</sitemapindex>');
+      res.send(parts.join('\n'));
+      return;
+    }
+
+    // Single Sitemap containing static SEO pages + ONLY phone numbers with >= 1 approved report
+    const indexablePhones = await getIndexablePhonesPage(1);
+    const nowIso = new Date().toISOString();
+    const urls = [
+      { loc: `${baseUrl}/`, changefreq: 'hourly', priority: '1.0', lastmod: nowIso },
+      { loc: `${baseUrl}/locator`, changefreq: 'daily', priority: '0.9', lastmod: nowIso },
+      { loc: `${baseUrl}/top-spam`, changefreq: 'hourly', priority: '0.9', lastmod: nowIso },
+      { loc: `${baseUrl}/recente`, changefreq: 'hourly', priority: '0.8', lastmod: nowIso },
+      { loc: `${baseUrl}/prefixe`, changefreq: 'monthly', priority: '0.7', lastmod: nowIso },
+      { loc: `${baseUrl}/sterge-numar`, changefreq: 'yearly', priority: '0.3', lastmod: nowIso },
+    ];
+
+    const lines = [
+      '<?xml version="1.0" encoding="UTF-8"?>',
+      '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">',
+      ...urls.map(
+        (u) =>
+          `  <url><loc>${u.loc}</loc><lastmod>${u.lastmod}</lastmod><changefreq>${u.changefreq}</changefreq><priority>${u.priority}</priority></url>`,
+      ),
+      ...indexablePhones.map((item) => {
+        const lm = (item.lastReportedAt || item.updatedAt || new Date()).toISOString();
+        return `  <url><loc>${baseUrl}/numar/${item.phone}</loc><lastmod>${lm}</lastmod><changefreq>daily</changefreq><priority>0.8</priority></url>`;
+      }),
+      '</urlset>',
+    ];
+
+    res.send(lines.join('\n'));
+  } catch (error) {
+    console.error('Sitemap generation failed:', error);
+    res.status(500).setHeader('Content-Type', 'text/plain').send('Sitemap temporarily unavailable');
+  }
+});
+
+publicRouter.get('/sitemap-static.xml', (req: Request, res: Response) => {
+  const baseUrl = getBaseUrl(req);
+  const nowIso = new Date().toISOString();
+  const staticPages = [
+    { loc: `${baseUrl}/`, changefreq: 'hourly', priority: '1.0' },
+    { loc: `${baseUrl}/locator`, changefreq: 'daily', priority: '0.9' },
+    { loc: `${baseUrl}/top-spam`, changefreq: 'hourly', priority: '0.9' },
+    { loc: `${baseUrl}/recente`, changefreq: 'hourly', priority: '0.8' },
+    { loc: `${baseUrl}/prefixe`, changefreq: 'monthly', priority: '0.7' },
+    { loc: `${baseUrl}/sterge-numar`, changefreq: 'yearly', priority: '0.3' },
+  ];
+
+  const xml = [
+    '<?xml version="1.0" encoding="UTF-8"?>',
+    '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">',
+    ...staticPages.map(
+      (u) =>
+        `  <url><loc>${u.loc}</loc><lastmod>${nowIso}</lastmod><changefreq>${u.changefreq}</changefreq><priority>${u.priority}</priority></url>`,
+    ),
+    '</urlset>',
+  ].join('\n');
+
+  res.setHeader('Content-Type', 'application/xml; charset=utf-8');
+  res.setHeader('Cache-Control', 'public, max-age=3600');
+  res.send(xml);
+});
+
+publicRouter.get(/^\/sitemap-(\d+)\.xml$/, async (req: Request, res: Response) => {
+  try {
+    const match = req.path.match(/^\/sitemap-(\d+)\.xml$/);
+    const pageNum = match ? Number(match[1]) : 1;
+    if (!Number.isInteger(pageNum) || pageNum < 1) {
+      res.status(404).send('Not found');
+      return;
+    }
+
+    const baseUrl = getBaseUrl(req);
+    const rows = await getIndexablePhonesPage(pageNum);
+    if (rows.length === 0 && pageNum > 1) {
+      res.status(404).send('Not found');
+      return;
+    }
+
+    const xml = [
+      '<?xml version="1.0" encoding="UTF-8"?>',
+      '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">',
+      ...rows.map((item) => {
+        const lm = (item.lastReportedAt || item.updatedAt || new Date()).toISOString();
+        return `  <url><loc>${baseUrl}/numar/${item.phone}</loc><lastmod>${lm}</lastmod><changefreq>daily</changefreq><priority>0.8</priority></url>`;
+      }),
+      '</urlset>',
+    ].join('\n');
+
+    res.setHeader('Content-Type', 'application/xml; charset=utf-8');
+    res.setHeader('Cache-Control', 'public, max-age=900');
+    res.send(xml);
+  } catch (error) {
+    console.error('Paginated sitemap failed:', error);
+    res.status(500).send('Sitemap error');
+  }
+});

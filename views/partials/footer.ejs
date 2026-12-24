@@ -1,0 +1,49 @@
+    <footer class="mt-auto bg-[#0d1321] border-t border-slate-800/90">
+      <div class="max-w-6xl mx-auto px-4 sm:px-6 py-10">
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-8 pb-8 border-b border-slate-800/80">
+          <div>
+            <p class="font-display font-bold text-white text-base">CineMaSunat</p>
+            <p class="mt-2 text-sm text-slate-400 leading-relaxed max-w-sm">
+              Director comunitar din România pentru identificarea apelurilor necunoscute, telemarketingului agresiv și tentativelor de fraudă telefonică.
+            </p>
+          </div>
+
+          <div>
+            <p class="text-sm font-semibold text-slate-200">Navigare rapidă</p>
+            <ul class="mt-3 space-y-2 text-sm text-slate-400">
+              <li><a href="/locator" class="hover:text-blue-400 transition-colors">Locator număr pe harta României</a></li>
+              <li><a href="/top-spam" class="hover:text-blue-400 transition-colors">Top numere spam azi</a></li>
+              <li><a href="/recente" class="hover:text-blue-400 transition-colors">Ultimele raportări ale comunității</a></li>
+              <li><a href="/prefixe" class="hover:text-blue-400 transition-colors">Listă prefixe județe și operatori RO</a></li>
+              <li><a href="/sitemap.xml" class="hover:text-blue-400 transition-colors">Sitemap XML</a></li>
+              <li><a href="/rss.xml" class="hover:text-blue-400 transition-colors">Flux RSS 2.0</a></li>
+              <li><a href="/llms.txt" class="hover:text-blue-400 transition-colors">AI Index (llms.txt)</a></li>
+            </ul>
+          </div>
+
+          <div>
+            <p class="text-sm font-semibold text-slate-200">Confidențialitate, GDPR & Open-Source</p>
+            <ul class="mt-3 space-y-2 text-sm text-slate-400">
+              <li><a href="/sterge-numar" class="hover:text-blue-400 transition-colors">Solicită ștergerea unui număr personal (GDPR)</a></li>
+              <li><a href="/admin" class="hover:text-blue-400 transition-colors">Panou moderare</a></li>
+              <li><a href="https://github.com/blgtsc1/cinemasunat" rel="me noopener noreferrer" target="_blank" class="hover:text-blue-400 transition-colors">Cod sursă GitHub</a></li>
+              <li><a href="https://deepwiki.com/blgtsc1/cinemasunat" rel="noopener noreferrer" target="_blank" class="hover:text-blue-400 transition-colors">Documentație AI (DeepWiki)</a></li>
+            </ul>
+            <p class="mt-3 text-xs text-slate-500 leading-relaxed">
+              Comentariile reflectă exclusiv experiențele utilizatorilor. Nu publicați nume de persoane fizice, CNP-uri sau date personale.
+            </p>
+          </div>
+        </div>
+
+        <div class="pt-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 text-xs text-slate-500">
+          <p>&copy; <%= new Date().getFullYear() %> CineMaSunat. Serviciu gratuit de verificare numere România.</p>
+          <p>Fără reclame intruzive · Fără cont obligatoriu</p>
+        </div>
+      </div>
+    </footer>
+    <% if (typeof useLeaflet !== 'undefined' && useLeaflet) { %>
+    <script src="/static/vendor/leaflet/leaflet.js" defer></script>
+    <% } %>
+    <script src="/static/js/app.js?v=4" defer></script>
+  </body>
+</html>

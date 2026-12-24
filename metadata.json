@@ -1,0 +1,7 @@
+{
+  "name": "CineMaSunat – Verificare Numere de Telefon România",
+  "description": "Platformă open-source ultra-rapidă SSR în limba română pentru verificarea și raportarea numerelor de telefon necunoscute, spam sau țeapă, cu PostgreSQL, Redis, locator hartă România, scut anti-boți și SEO/AI indexing complet.",
+  "homepage": "https://cinemasunat.online",
+  "repository": "https://github.com/blgtsc1/cinemasunat",
+  "license": "MIT"
+}

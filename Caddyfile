@@ -1,0 +1,24 @@
+# Caddyfile – HTTPS automat (Let's Encrypt) + compresie zstd/gzip + proxy Express SSR
+# Pentru Docker Compose, schimbă upstream-ul din 127.0.0.1:3000 în app:3000.
+
+www.cinemasunat.online {
+	redir https://cinemasunat.online{uri} permanent
+}
+
+cinemasunat.online {
+	encode zstd gzip
+
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains; preload"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		-Server
+	}
+
+	@static path /static/* /assets/*
+	header @static Cache-Control "public, max-age=604800, immutable"
+
+	reverse_proxy 127.0.0.1:3000 {
+		header_up X-Real-IP {remote_host}
+	}
+}

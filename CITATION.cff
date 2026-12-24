@@ -1,0 +1,28 @@
+cff-version: 1.2.0
+message: "Dacă folosești sau citezi proiectul CineMaSunat, te rugăm să utilizezi metadatele de mai jos."
+title: "CineMaSunat — Verificare Numere Necunoscute România & Anti-Spam"
+type: software
+authors:
+  - alias: "blgtsc1"
+    name: "CineMaSunat Contributors"
+repository-code: "https://github.com/blgtsc1/cinemasunat"
+url: "https://cinemasunat.online"
+license: MIT
+version: "1.0.0"
+date-released: "2026-12-24"
+abstract: "Platformă open-source rapidă (Node.js + Express + EJS SSR + PostgreSQL + Redis) pentru identificarea numerelor necunoscute din România, scor de risc spam/țeapă, locator pe harta României și scut anti-boți."
+keywords:
+  - cinemasunat
+  - romania
+  - phone-lookup
+  - reverse-phone-lookup
+  - anti-spam
+  - scam-detection
+  - ancom
+  - nodejs
+  - express
+  - postgresql
+  - redis
+  - leaflet
+  - llms-txt
+  - indexnow

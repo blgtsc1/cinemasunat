@@ -1,0 +1,208 @@
+<%- include('partials/head') %>
+<%- include('partials/header') %>
+
+<main class="flex-1">
+  <!-- Header & Locator Search -->
+  <section class="bg-gradient-to-b from-[#111827] via-[#0d1321] to-[#090d16] border-b border-slate-800/90">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 py-10">
+      <nav aria-label="Breadcrumb" class="text-xs text-slate-400 flex items-center gap-2">
+        <a href="/" class="hover:text-blue-400">Acasă</a>
+        <span aria-hidden="true">/</span>
+        <span class="text-slate-200">Locator hartă</span>
+      </nav>
+
+      <h1 class="mt-3 font-display text-3xl sm:text-4xl font-extrabold tracking-tight text-white">
+        Locator număr de telefon pe harta României
+      </h1>
+      <p class="mt-2 text-base text-slate-400 max-w-3xl">
+        Introdu un număr românesc (fix, mobil, VoIP sau TelVerde) pentru a-l localiza pe hartă după prefixul ANCOM, operatorul inițial și scorul comunității.
+      </p>
+
+      <form action="/locator" method="GET" class="mt-6 max-w-2xl">
+        <label for="locator-phone-input" class="sr-only">Număr de telefon pentru localizare</label>
+        <div class="flex flex-col sm:flex-row gap-3">
+          <input
+            id="locator-phone-input"
+            name="q"
+            type="tel"
+            inputmode="tel"
+            required
+            value="<%= rawQuery %>"
+            placeholder="Ex: 0264 123 456 (Cluj), 021 229 0100 (București), 0722 123 456..."
+            class="flex-1 h-12 px-4 rounded-xl border border-slate-700 bg-[#090d16] text-white font-mono-num text-base placeholder:font-sans placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+          />
+          <button
+            type="submit"
+            class="h-12 px-6 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-semibold text-sm transition-colors whitespace-nowrap shrink-0 cursor-pointer shadow-lg shadow-blue-950/50"
+          >
+            Localizează pe hartă
+          </button>
+        </div>
+
+        <div class="mt-3 flex flex-wrap items-center gap-2 text-xs text-slate-400">
+          <span>Exemple rapide:</span>
+          <a href="/locator?q=0212290100" class="px-2.5 py-1 rounded-md border border-slate-800 bg-[#111827] hover:border-blue-500/60 text-slate-300 font-mono-num">021 București</a>
+          <a href="/locator?q=0264123456" class="px-2.5 py-1 rounded-md border border-slate-800 bg-[#111827] hover:border-blue-500/60 text-slate-300 font-mono-num">0264 Cluj</a>
+          <a href="/locator?q=0256123456" class="px-2.5 py-1 rounded-md border border-slate-800 bg-[#111827] hover:border-blue-500/60 text-slate-300 font-mono-num">0256 Timiș</a>
+          <a href="/locator?q=0232123456" class="px-2.5 py-1 rounded-md border border-slate-800 bg-[#111827] hover:border-blue-500/60 text-slate-300 font-mono-num">0232 Iași</a>
+          <a href="/locator?q=0241123456" class="px-2.5 py-1 rounded-md border border-slate-800 bg-[#111827] hover:border-blue-500/60 text-slate-300 font-mono-num">0241 Constanța</a>
+          <a href="/locator?q=0722123456" class="px-2.5 py-1 rounded-md border border-slate-800 bg-[#111827] hover:border-blue-500/60 text-slate-300 font-mono-num">0722 Mobil</a>
+        </div>
+      </form>
+
+      <% if (queryError) { %>
+      <div role="alert" class="mt-4 max-w-2xl rounded-lg border border-red-800/80 bg-red-950/60 px-4 py-3 text-sm text-red-200">
+        <%= queryError %>
+      </div>
+      <% } %>
+    </div>
+  </section>
+
+  <!-- Main Map + Info Panel -->
+  <section class="max-w-6xl mx-auto px-4 sm:px-6 py-10">
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+      <!-- Map Column -->
+      <div class="lg:col-span-8 rounded-xl border border-slate-800 bg-[#111827] overflow-hidden">
+        <div class="px-5 py-3.5 border-b border-slate-800 flex flex-wrap items-center justify-between gap-3">
+          <div class="flex items-center gap-2.5">
+            <span class="inline-block w-2.5 h-2.5 rounded-full bg-blue-500 shadow-[0_0_8px_rgba(59,130,246,0.9)]"></span>
+            <h2 class="text-sm font-bold text-white">
+              <% if (locatedPhone) { %>
+                Rezultat localizare: <span class="font-mono-num text-blue-400"><%= locatedPhone.display %></span>
+              <% } else { %>
+                Hartă interactivă România (click pe județe sau caută un număr)
+              <% } %>
+            </h2>
+          </div>
+          <span class="text-xs text-slate-400">
+            <% if (locatedPhone) { %>
+              <%= locatedPhone.location.label %>
+            <% } else { %>
+              41 județe + București / Ilfov
+            <% } %>
+          </span>
+        </div>
+
+        <div
+          id="locator-map"
+          class="w-full h-[420px] sm:h-[480px] z-0"
+          data-has-target="<%= locatedPhone ? '1' : '0' %>"
+          data-lat="<%= locatedPhone ? locatedPhone.location.lat : 45.9432 %>"
+          data-lng="<%= locatedPhone ? locatedPhone.location.lng : 24.9668 %>"
+          data-zoom="<%= locatedPhone ? locatedPhone.location.zoom : 6 %>"
+          data-radius="<%= locatedPhone ? locatedPhone.location.radiusMeters : 0 %>"
+          data-label="<%= locatedPhone ? locatedPhone.display + ' · ' + locatedPhone.location.label : '' %>"
+          data-sublabel="<%= locatedPhone ? (locatedPhone.operator || locatedPhone.typeLabel) : '' %>"
+          data-risk="<%= locatedStats ? locatedStats.risk.label : 'neutru' %>"
+        ></div>
+
+        <script id="locator-heatmap-data" type="application/json"><%- JSON.stringify(countyHeatmap).replace(/</g, '\\u003c') %></script>
+        <script id="locator-counties-data" type="application/json"><%- JSON.stringify(allCounties).replace(/</g, '\\u003c') %></script>
+
+        <div class="px-5 py-3 border-t border-slate-800/80 text-xs text-slate-400 flex flex-wrap items-center justify-between gap-2">
+          <span>
+            <% if (locatedPhone) { %>
+              <%= locatedPhone.location.accuracyNote %>
+            <% } else { %>
+              Localizarea folosește baza publică de prefixe ANCOM România (fără urmărire GPS privată).
+            <% } %>
+          </span>
+          <span class="font-mono-num text-slate-500">
+            <%= locatedPhone ? locatedPhone.location.lat.toFixed(4) + ', ' + locatedPhone.location.lng.toFixed(4) : '45.9432, 24.9668' %>
+          </span>
+        </div>
+      </div>
+
+      <!-- Right Info Panel -->
+      <div class="lg:col-span-4 space-y-5">
+        <% if (locatedPhone && locatedStats) { %>
+        <div class="rounded-xl border border-slate-800 bg-[#111827] p-6 space-y-4">
+          <div class="flex items-start justify-between gap-3">
+            <div>
+              <p class="text-xs text-slate-400">Număr analizat</p>
+              <p class="mt-0.5 font-mono-num text-xl font-extrabold text-white"><%= locatedPhone.display %></p>
+              <p class="text-xs font-mono-num text-slate-400"><%= locatedPhone.international %></p>
+            </div>
+            <span class="inline-flex items-center px-2.5 py-1 rounded-md text-xs font-semibold <%= locatedStats.risk.badgeClasses %>">
+              <%= locatedStats.risk.title %>
+            </span>
+          </div>
+
+          <dl class="space-y-2.5 text-sm border-t border-slate-800 pt-4">
+            <div class="flex justify-between gap-3">
+              <dt class="text-slate-400">Locație</dt>
+              <dd class="font-semibold text-white text-right"><%= locatedPhone.location.label %></dd>
+            </div>
+            <div class="flex justify-between gap-3">
+              <dt class="text-slate-400">Precizie</dt>
+              <dd class="text-right">
+                <span class="px-2 py-0.5 rounded text-xs font-semibold <%= locatedPhone.location.precision === 'judet' ? 'bg-emerald-950/70 text-emerald-300 border border-emerald-800/70' : 'bg-blue-950/70 text-blue-300 border border-blue-800/70' %>">
+                  <%= locatedPhone.location.precision === 'judet' ? 'Exactă (județ)' : 'Națională (rețea)' %>
+                </span>
+              </dd>
+            </div>
+            <div class="flex justify-between gap-3">
+              <dt class="text-slate-400">Tip număr</dt>
+              <dd class="text-slate-200 font-medium text-right"><%= locatedPhone.typeLabel %></dd>
+            </div>
+            <% if (locatedPhone.location.region) { %>
+            <div class="flex justify-between gap-3">
+              <dt class="text-slate-400">Regiune</dt>
+              <dd class="text-slate-200 text-right"><%= locatedPhone.location.region %></dd>
+            </div>
+            <% } %>
+            <div class="flex justify-between gap-3">
+              <dt class="text-slate-400">Operator / Alocare</dt>
+              <dd class="text-slate-200 text-right"><%= locatedPhone.operator || 'România' %></dd>
+            </div>
+            <div class="flex justify-between gap-3">
+              <dt class="text-slate-400">Raportări comunitate</dt>
+              <dd class="font-mono-num font-bold text-white text-right"><%= locatedStats.reportCount %></dd>
+            </div>
+          </dl>
+
+          <a
+            href="/numar/<%= locatedPhone.canonical %>"
+            class="w-full h-10 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-sm font-semibold inline-flex items-center justify-center transition-colors"
+          >
+            Vezi fișa completă și comentariile
+          </a>
+        </div>
+        <% } %>
+
+        <!-- Quick County Navigator -->
+        <div class="rounded-xl border border-slate-800 bg-[#111827] p-5">
+          <div class="flex items-center justify-between gap-2">
+            <h3 class="font-display text-sm font-bold text-white">Explorează județe pe hartă</h3>
+            <span class="text-xs text-slate-400">Prefixe 02xx / 03xx</span>
+          </div>
+          <input
+            id="locator-county-search"
+            type="search"
+            placeholder="Caută județ sau prefix (ex: Cluj, 0264)..."
+            class="mt-3 w-full h-9 px-3 rounded-lg border border-slate-700 bg-[#090d16] text-xs text-white placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-blue-500"
+          />
+          <div class="mt-3 max-h-72 overflow-y-auto divide-y divide-slate-800/70 pr-1">
+            <% allCounties.forEach(function (c) { %>
+            <button
+              type="button"
+              data-fly-county
+              data-search-text="<%= c.county %> <%= c.city %> <%= c.code2 %> <%= c.code3 %> <%= c.region %>"
+              data-lat="<%= c.lat %>"
+              data-lng="<%= c.lng %>"
+              data-title="<%= c.city %>, jud. <%= c.county %>"
+              data-sub="Prefixe: <%= c.code2 %> / <%= c.code3 %> · <%= c.region %>"
+              class="w-full py-2 px-2 flex items-center justify-between gap-2 text-left hover:bg-slate-800/70 rounded transition-colors cursor-pointer"
+            >
+              <span class="text-xs font-medium text-slate-200 truncate"><%= c.county %></span>
+              <span class="font-mono-num text-[11px] text-blue-400 shrink-0"><%= c.code2 %> / <%= c.code3 %></span>
+            </button>
+            <% }) %>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<%- include('partials/footer') %>

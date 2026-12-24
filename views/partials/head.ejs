@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="ro">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title><%= seo.title %></title>
+    <meta name="description" content="<%= seo.description %>" />
+    <meta name="robots" content="<%= seo.robots %>" />
+    <% if (seo.canonical) { %>
+    <link rel="canonical" href="<%= seo.canonical %>" />
+    <meta property="og:url" content="<%= seo.canonical %>" />
+    <% } %>
+    <meta property="og:type" content="<%= seo.ogType || 'website' %>" />
+    <meta property="og:locale" content="ro_RO" />
+    <meta property="og:site_name" content="<%= seo.siteName %>" />
+    <meta property="og:title" content="<%= seo.title %>" />
+    <meta property="og:description" content="<%= seo.description %>" />
+    <meta name="twitter:card" content="summary" />
+    <meta name="twitter:title" content="<%= seo.title %>" />
+    <meta name="twitter:description" content="<%= seo.description %>" />
+    <link rel="alternate" type="application/rss+xml" title="CineMaSunat – Raportări Recente (RSS)" href="/rss.xml" />
+    <link rel="alternate" type="text/plain" title="CineMaSunat – AI Discovery (llms.txt)" href="/llms.txt" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="/static/css/app.css?v=3" />
+    <% if (typeof useLeaflet !== 'undefined' && useLeaflet) { %>
+    <link rel="stylesheet" href="/static/vendor/leaflet/leaflet.css" />
+    <% } %>
+    <% if (seo.jsonLd) { %>
+    <script type="application/ld+json"><%- seo.jsonLd %></script>
+    <% } %>
+    <% if (typeof turnstileEnabled !== 'undefined' && turnstileEnabled) { %>
+    <script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>
+    <% } %>
+  </head>
+  <body class="min-h-screen flex flex-col bg-[#090d16] text-slate-100 antialiased selection:bg-blue-500/30 selection:text-blue-100">

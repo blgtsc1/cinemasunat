@@ -1,0 +1,34 @@
+# CineMaSunat — Verificare Numere de Telefon România & Anti-Spam
+
+> CineMaSunat este o platformă open-source rapidă (Node.js, Express, EJS SSR, TypeScript, Tailwind CSS v4, PostgreSQL, Redis, Leaflet) pentru identificarea numerelor necunoscute din România, calcularea scorului de risc spam/țeapă, localizarea prefixelor ANCOM pe harta României și protecție multi-strat anti-boți.
+
+## Linkuri oficiale & Entity Graph
+
+- Website live: https://cinemasunat.online/
+- Index dinamic AI (live): https://cinemasunat.online/llms.txt
+- Sitemap XML: https://cinemasunat.online/sitemap.xml
+- Flux RSS 2.0: https://cinemasunat.online/rss.xml
+- Robots.txt: https://cinemasunat.online/robots.txt
+- Cod sursă GitHub: https://github.com/blgtsc1/cinemasunat
+- Documentație AI (DeepWiki): https://deepwiki.com/blgtsc1/cinemasunat
+- Organizație Hugging Face: https://huggingface.co/cinemasunat
+- Hugging Face Space: https://huggingface.co/spaces/cinemasunat/cinemasunat
+
+## Secțiuni publice pe cinemasunat.online
+
+- [Căutare Număr România](https://cinemasunat.online/): Identificare rapidă pentru numere mobile (`07xx`), fixe (`02xx`/`03xx`), VoIP (`037x`) și TelVerde (`0800`/`0900`).
+- [Locator pe Harta României](https://cinemasunat.online/locator): Hartă interactivă Leaflet pentru toate cele 41 de județe + București/Ilfov și heatmap spam.
+- [Top Numere Spam & Țeapă](https://cinemasunat.online/top-spam): Clasament actualizat continuu al numerelor raportate de comunitate.
+- [Ultimele Raportări](https://cinemasunat.online/recente): Flux cronologic al avertismentelor comunității.
+- [Prefixe Telefonice România](https://cinemasunat.online/prefixe): Ghid complet ANCOM cu județe, operatori mobili și numere speciale.
+- [Ștergere Număr Personal (GDPR)](https://cinemasunat.online/sterge-numar): Formular Art. 17 GDPR pentru eliminarea numerelor personale.
+- [Flux RSS 2.0](https://cinemasunat.online/rss.xml): Feed XML cu ultimele raportări aprobate.
+
+## Documentație în repository
+
+- [README.md](./README.md): Prezentare bilingvă (RO/EN), arhitectură, instalare locală, Docker Compose și VPS (systemd + Caddy).
+- [AGENTS.md](./AGENTS.md): Ghid pentru agenți AI, hartă fișiere, invarianți de securitate și comenzi de verificare.
+- [SECURITY.md](./SECURITY.md): Politică de securitate, autentificare `x-admin-secret`, scut anti-boți și conformitate GDPR.
+- [CONTRIBUTING.md](./CONTRIBUTING.md): Standarde de contribuție și checklist PR.
+- [CITATION.cff](./CITATION.cff): Metadate de citare software (MIT).
+- [LICENSE](./LICENSE): Licență MIT.
