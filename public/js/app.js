@@ -449,9 +449,7 @@
   // Smooth viewport-bouncing animation for floating mover ads ("reclame care se plimbă pe ecran")
   var floatingAds = document.querySelectorAll('[data-floating-ad="1"]');
   if (floatingAds.length > 0) {
-    var reducedMotion =
-      window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    var speedMap = { slow: 42, normal: 85, fast: 155 }; // px per second
+    var speedMap = { slow: 50, normal: 95, fast: 170 }; // px per second
     var margin = 12;
 
     floatingAds.forEach(function (el) {
@@ -465,18 +463,8 @@
       var w = rect.width || 272;
       var h = rect.height || 150;
 
-      if (reducedMotion) {
-        el.style.transform =
-          'translate3d(' +
-          Math.max(margin, vw - w - margin) +
-          'px, ' +
-          Math.max(margin, vh - h - margin - idx * (h + 12)) +
-          'px, 0)';
-        return;
-      }
-
       var maxX = Math.max(margin, vw - w - margin);
-      var maxY = Math.max(margin, vh - h - margin);
+      var maxY = Math.max(margin + 56, vh - h - margin);
       var x = idx % 2 === 0 ? Math.min(maxX, 24 + idx * 90) : Math.max(margin, maxX - 24 - idx * 60);
       var y = Math.min(maxY, 84 + idx * 70);
       var vx = (idx % 2 === 0 ? 1 : -1) * speed;
@@ -503,7 +491,7 @@
 
       function tick(now) {
         if (!document.body.contains(el)) return;
-        var dt = Math.min(0.05, Math.max(0, (now - lastTs) / 1000));
+        var dt = Math.min(0.05, Math.max(0.004, (now - lastTs) / 1000));
         lastTs = now;
 
         if (!paused && !document.hidden) {
@@ -511,7 +499,7 @@
           var curW = curRect.width || w;
           var curH = curRect.height || h;
           var curMaxX = Math.max(margin, window.innerWidth - curW - margin);
-          var curMaxY = Math.max(margin, window.innerHeight - curH - margin);
+          var curMaxY = Math.max(margin + 56, window.innerHeight - curH - margin);
 
           x += vx * dt;
           y += vy * dt;
