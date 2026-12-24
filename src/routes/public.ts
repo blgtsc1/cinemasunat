@@ -24,16 +24,20 @@ import {
   countIndexablePhones,
   createPhoneReport,
   createRemovalRequest,
+  getActiveSiteAds,
   getApprovedReportsForPhone,
   getHomepageData,
   getIndexablePhonesPage,
   getPendingNumbersList,
   getPhoneRecordByCanonical,
+  getPublishedCustomPageBySlug,
+  getPublishedCustomPages,
   getRecentReportsList,
   getTodayIso,
   getTopSpamNumbers,
   SITEMAP_PAGE_SIZE,
 } from '../db/queries.ts';
+import { renderSafeMarkdown } from '../lib/markdown.ts';
 import {
   gdprRateLimiter,
   publicPageRateLimiter,
@@ -55,6 +59,75 @@ const HOMEPAGE_CACHE_KEY = 'cache:homepage:v1';
 const HOMEPAGE_CACHE_TTL = 45; // 45 secunde cache Redis pentru trafic SEO mare
 const LLMS_CACHE_KEY = 'cache:llms:v1';
 const RSS_CACHE_KEY = 'cache:rss:v1';
+const SITE_CHROME_CACHE_KEY = 'cache:site-chrome:v1';
+
+interface SiteChromeData {
+  navCustomPages: Array<{ slug: string; title: string }>;
+  footerCustomPages: Array<{ slug: string; title: string }>;
+  siteAds: {
+    topBanners: Array<Awaited<ReturnType<typeof getActiveSiteAds>>[number]>;
+    inlineBanners: Array<Awaited<ReturnType<typeof getActiveSiteAds>>[number]>;
+    stickyBottom: Array<Awaited<ReturnType<typeof getActiveSiteAds>>[number]>;
+    stickyCorner: Array<Awaited<ReturnType<typeof getActiveSiteAds>>[number]>;
+    floatingMovers: Array<Awaited<ReturnType<typeof getActiveSiteAds>>[number]>;
+  };
+}
+
+async function loadSiteChromeData(): Promise<SiteChromeData> {
+  const cached = await cacheStore.getJson<SiteChromeData>(SITE_CHROME_CACHE_KEY);
+  if (cached) return cached;
+
+  const [pages, ads] = await Promise.all([
+    getPublishedCustomPages().catch(() => []),
+    getActiveSiteAds().catch(() => []),
+  ]);
+
+  const data: SiteChromeData = {
+    navCustomPages: pages.filter((p) => p.showInNav).slice(0, 4).map((p) => ({ slug: p.slug, title: p.title })),
+    footerCustomPages: pages
+      .filter((p) => p.showInFooter)
+      .slice(0, 12)
+      .map((p) => ({ slug: p.slug, title: p.title })),
+    siteAds: {
+      topBanners: ads.filter((a) => a.placement === 'top_banner').slice(0, 2),
+      inlineBanners: ads.filter((a) => a.placement === 'inline_banner').slice(0, 2),
+      stickyBottom: ads.filter((a) => a.placement === 'sticky_bottom').slice(0, 1),
+      stickyCorner: ads.filter((a) => a.placement === 'sticky_corner').slice(0, 1),
+      floatingMovers: ads.filter((a) => a.placement === 'floating_mover').slice(0, 3),
+    },
+  };
+
+  await cacheStore.setJson(SITE_CHROME_CACHE_KEY, data, 45);
+  return data;
+}
+
+// Attach dynamic CMS nav/footer links & active ads to all public SSR pages
+publicRouter.use(async (req: Request, res: Response, next: NextFunction) => {
+  if (
+    req.method === 'GET' &&
+    !req.path.endsWith('.xml') &&
+    !req.path.endsWith('.txt') &&
+    req.path !== '/cauta'
+  ) {
+    try {
+      const chrome = await loadSiteChromeData();
+      res.locals.navCustomPages = chrome.navCustomPages;
+      res.locals.footerCustomPages = chrome.footerCustomPages;
+      res.locals.siteAds = chrome.siteAds;
+    } catch {
+      res.locals.navCustomPages = [];
+      res.locals.footerCustomPages = [];
+      res.locals.siteAds = {
+        topBanners: [],
+        inlineBanners: [],
+        stickyBottom: [],
+        stickyCorner: [],
+        floatingMovers: [],
+      };
+    }
+  }
+  next();
+});
 
 const HOMEPAGE_FAQS = [
   {
@@ -547,6 +620,97 @@ publicRouter.get('/locator', searchRateLimiter, async (req: Request, res: Respon
         breadcrumbs: [{ name: 'Acasă', url: '/' }],
       }),
       activeNav: 'locator',
+    });
+  }
+});
+
+// ============================================================
+// 5b. Pagini personalizate CMS (/pagina/:slug)
+// ============================================================
+publicRouter.get('/pagina/:slug', publicPageRateLimiter, async (req: Request, res: Response) => {
+  const slug = (req.params['slug'] || '').trim().toLowerCase();
+  if (!slug || !/^[a-z0-9-]+$/.test(slug)) {
+    res.status(404).render('error', {
+      statusCode: 404,
+      heading: 'Pagina nu a fost găsită',
+      message: 'Pagina solicitată nu există.',
+      seo: buildSeoMeta({
+        req,
+        path: req.path,
+        title: 'Pagină inexistentă – CineMaSunat',
+        description: 'Pagina solicitată nu a fost găsită.',
+        robots: 'noindex, nofollow',
+        breadcrumbs: [{ name: 'Acasă', url: '/' }],
+      }),
+      activeNav: '',
+    });
+    return;
+  }
+
+  try {
+    const page = await getPublishedCustomPageBySlug(slug);
+    if (!page) {
+      res.status(404).render('error', {
+        statusCode: 404,
+        heading: 'Pagina nu a fost găsită',
+        message: 'Această pagină nu există sau nu este publicată momentan.',
+        seo: buildSeoMeta({
+          req,
+          path: req.path,
+          title: 'Pagină inexistentă – CineMaSunat',
+          description: 'Pagina solicitată nu a fost găsită.',
+          robots: 'noindex, nofollow',
+          breadcrumbs: [{ name: 'Acasă', url: '/' }],
+        }),
+        activeNav: '',
+      });
+      return;
+    }
+
+    const renderedHtml = renderSafeMarkdown(page.content);
+    const description =
+      page.metaDescription ||
+      page.content
+        .replace(/[#*_`>\[\]()-]+/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim()
+        .slice(0, 160);
+
+    const seo = buildSeoMeta({
+      req,
+      path: `/pagina/${page.slug}`,
+      title: `${page.title} – CineMaSunat`,
+      description,
+      robots: 'index, follow',
+      breadcrumbs: [
+        { name: 'Acasă', url: '/' },
+        { name: page.title, url: `/pagina/${page.slug}` },
+      ],
+      pageType: 'WebPage',
+    });
+
+    res.render('custom-page', {
+      seo,
+      activeNav: `page:${page.slug}`,
+      page,
+      renderedHtml,
+      updatedDateRo: formatDateRo(page.updatedAt),
+    });
+  } catch (error) {
+    console.error('Custom page render failed:', error);
+    res.status(500).render('error', {
+      statusCode: 500,
+      heading: 'Eroare temporară',
+      message: 'Nu am putut încărca pagina solicitată.',
+      seo: buildSeoMeta({
+        req,
+        path: req.path,
+        title: 'Eroare – CineMaSunat',
+        description: 'Eroare temporară.',
+        robots: 'noindex, nofollow',
+        breadcrumbs: [{ name: 'Acasă', url: '/' }],
+      }),
+      activeNav: '',
     });
   }
 });
@@ -1184,8 +1348,11 @@ publicRouter.get('/sitemap.xml', async (req: Request, res: Response) => {
       return;
     }
 
-    // Single Sitemap containing static SEO pages + ONLY phone numbers with >= 1 approved report
-    const indexablePhones = await getIndexablePhonesPage(1);
+    // Single Sitemap containing static SEO pages + published CMS pages + ONLY phone numbers with >= 1 approved report
+    const [indexablePhones, publishedPages] = await Promise.all([
+      getIndexablePhonesPage(1),
+      getPublishedCustomPages(),
+    ]);
     const nowIso = new Date().toISOString();
     const urls = [
       { loc: `${baseUrl}/`, changefreq: 'hourly', priority: '1.0', lastmod: nowIso },
@@ -1194,6 +1361,12 @@ publicRouter.get('/sitemap.xml', async (req: Request, res: Response) => {
       { loc: `${baseUrl}/recente`, changefreq: 'hourly', priority: '0.8', lastmod: nowIso },
       { loc: `${baseUrl}/prefixe`, changefreq: 'monthly', priority: '0.7', lastmod: nowIso },
       { loc: `${baseUrl}/sterge-numar`, changefreq: 'yearly', priority: '0.3', lastmod: nowIso },
+      ...publishedPages.map((pg) => ({
+        loc: `${baseUrl}/pagina/${pg.slug}`,
+        changefreq: 'weekly',
+        priority: '0.7',
+        lastmod: (pg.updatedAt || new Date()).toISOString(),
+      })),
     ];
 
     const lines = [
@@ -1217,16 +1390,23 @@ publicRouter.get('/sitemap.xml', async (req: Request, res: Response) => {
   }
 });
 
-publicRouter.get('/sitemap-static.xml', (req: Request, res: Response) => {
+publicRouter.get('/sitemap-static.xml', async (req: Request, res: Response) => {
   const baseUrl = getBaseUrl(req);
   const nowIso = new Date().toISOString();
+  const publishedPages = await getPublishedCustomPages().catch(() => []);
   const staticPages = [
-    { loc: `${baseUrl}/`, changefreq: 'hourly', priority: '1.0' },
-    { loc: `${baseUrl}/locator`, changefreq: 'daily', priority: '0.9' },
-    { loc: `${baseUrl}/top-spam`, changefreq: 'hourly', priority: '0.9' },
-    { loc: `${baseUrl}/recente`, changefreq: 'hourly', priority: '0.8' },
-    { loc: `${baseUrl}/prefixe`, changefreq: 'monthly', priority: '0.7' },
-    { loc: `${baseUrl}/sterge-numar`, changefreq: 'yearly', priority: '0.3' },
+    { loc: `${baseUrl}/`, changefreq: 'hourly', priority: '1.0', lastmod: nowIso },
+    { loc: `${baseUrl}/locator`, changefreq: 'daily', priority: '0.9', lastmod: nowIso },
+    { loc: `${baseUrl}/top-spam`, changefreq: 'hourly', priority: '0.9', lastmod: nowIso },
+    { loc: `${baseUrl}/recente`, changefreq: 'hourly', priority: '0.8', lastmod: nowIso },
+    { loc: `${baseUrl}/prefixe`, changefreq: 'monthly', priority: '0.7', lastmod: nowIso },
+    { loc: `${baseUrl}/sterge-numar`, changefreq: 'yearly', priority: '0.3', lastmod: nowIso },
+    ...publishedPages.map((pg) => ({
+      loc: `${baseUrl}/pagina/${pg.slug}`,
+      changefreq: 'weekly',
+      priority: '0.7',
+      lastmod: (pg.updatedAt || new Date()).toISOString(),
+    })),
   ];
 
   const xml = [
@@ -1234,7 +1414,7 @@ publicRouter.get('/sitemap-static.xml', (req: Request, res: Response) => {
     '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">',
     ...staticPages.map(
       (u) =>
-        `  <url><loc>${u.loc}</loc><lastmod>${nowIso}</lastmod><changefreq>${u.changefreq}</changefreq><priority>${u.priority}</priority></url>`,
+        `  <url><loc>${u.loc}</loc><lastmod>${u.lastmod}</lastmod><changefreq>${u.changefreq}</changefreq><priority>${u.priority}</priority></url>`,
     ),
     '</urlset>',
   ].join('\n');

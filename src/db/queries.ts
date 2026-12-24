@@ -2,11 +2,13 @@ import { and, count, desc, eq, gt, sql } from 'drizzle-orm';
 import { db } from './index.ts';
 import {
   adminSettings,
+  customPages,
   dailyStats,
   phoneNumbers,
   removalRequests,
   reports,
   reportVotes,
+  siteAds,
   users,
 } from './schema.ts';
 import { parseRomanianPhone } from '../lib/phone-ro.ts';
@@ -81,6 +83,21 @@ export async function setAdminSettingIfAbsent(key: string, value: string): Promi
     return inserted.length > 0;
   } catch (error) {
     console.error('Failed to persist admin setting:', error);
+    throw new Error('Eroare la salvarea setărilor de administrare.', { cause: error });
+  }
+}
+
+export async function upsertAdminSetting(key: string, value: string): Promise<void> {
+  try {
+    await db
+      .insert(adminSettings)
+      .values({ key, value, updatedAt: new Date() })
+      .onConflictDoUpdate({
+        target: adminSettings.key,
+        set: { value, updatedAt: new Date() },
+      });
+  } catch (error) {
+    console.error('Failed to upsert admin setting:', error);
     throw new Error('Eroare la salvarea setărilor de administrare.', { cause: error });
   }
 }
@@ -886,5 +903,233 @@ export async function adminBulkImportPhones(rawInputs: string[]) {
   } catch (error) {
     console.error('Admin bulk phone import failed:', error);
     throw new Error('Eroare la importul numerelor de telefon.', { cause: error });
+  }
+}
+
+// ============================================================
+// Custom Pages CMS (Admin + Public)
+// ============================================================
+export async function getAllCustomPages() {
+  try {
+    return await db.select().from(customPages).orderBy(desc(customPages.updatedAt));
+  } catch (error) {
+    console.error('Failed to list custom pages:', error);
+    throw new Error('Eroare la încărcarea paginilor personalizate.', { cause: error });
+  }
+}
+
+export async function getPublishedCustomPages() {
+  try {
+    return await db
+      .select({
+        id: customPages.id,
+        slug: customPages.slug,
+        title: customPages.title,
+        showInNav: customPages.showInNav,
+        showInFooter: customPages.showInFooter,
+        updatedAt: customPages.updatedAt,
+      })
+      .from(customPages)
+      .where(eq(customPages.isPublished, true))
+      .orderBy(customPages.title);
+  } catch (error) {
+    console.error('Failed to list published custom pages:', error);
+    return [];
+  }
+}
+
+export async function getPublishedCustomPageBySlug(slug: string) {
+  try {
+    const rows = await db
+      .select()
+      .from(customPages)
+      .where(and(eq(customPages.slug, slug), eq(customPages.isPublished, true)))
+      .limit(1);
+    return rows[0] ?? null;
+  } catch (error) {
+    console.error('Failed to fetch custom page by slug:', error);
+    throw new Error('Eroare la încărcarea paginii.', { cause: error });
+  }
+}
+
+export async function createCustomPage(params: {
+  slug: string;
+  title: string;
+  metaDescription: string;
+  content: string;
+  showInNav: boolean;
+  showInFooter: boolean;
+  isPublished: boolean;
+}) {
+  try {
+    const [created] = await db
+      .insert(customPages)
+      .values({
+        slug: params.slug,
+        title: params.title,
+        metaDescription: params.metaDescription,
+        content: params.content,
+        showInNav: params.showInNav,
+        showInFooter: params.showInFooter,
+        isPublished: params.isPublished,
+      })
+      .returning();
+    return created;
+  } catch (error) {
+    const pgErr = error as { code?: string; cause?: { code?: string } };
+    if (pgErr?.code === '23505' || pgErr?.cause?.code === '23505') {
+      throw new Error('Există deja o pagină cu acest slug URL.');
+    }
+    console.error('Failed to create custom page:', error);
+    throw new Error('Eroare la crearea paginii.', { cause: error });
+  }
+}
+
+export async function updateCustomPage(
+  id: number,
+  params: {
+    slug?: string;
+    title?: string;
+    metaDescription?: string;
+    content?: string;
+    showInNav?: boolean;
+    showInFooter?: boolean;
+    isPublished?: boolean;
+  },
+) {
+  try {
+    const [updated] = await db
+      .update(customPages)
+      .set({
+        ...(params.slug !== undefined ? { slug: params.slug } : {}),
+        ...(params.title !== undefined ? { title: params.title } : {}),
+        ...(params.metaDescription !== undefined ? { metaDescription: params.metaDescription } : {}),
+        ...(params.content !== undefined ? { content: params.content } : {}),
+        ...(params.showInNav !== undefined ? { showInNav: params.showInNav } : {}),
+        ...(params.showInFooter !== undefined ? { showInFooter: params.showInFooter } : {}),
+        ...(params.isPublished !== undefined ? { isPublished: params.isPublished } : {}),
+        updatedAt: new Date(),
+      })
+      .where(eq(customPages.id, id))
+      .returning();
+    return updated ?? null;
+  } catch (error) {
+    const pgErr = error as { code?: string; cause?: { code?: string } };
+    if (pgErr?.code === '23505' || pgErr?.cause?.code === '23505') {
+      throw new Error('Există deja o pagină cu acest slug URL.');
+    }
+    console.error('Failed to update custom page:', error);
+    throw new Error('Eroare la actualizarea paginii.', { cause: error });
+  }
+}
+
+export async function deleteCustomPage(id: number) {
+  try {
+    const [deleted] = await db.delete(customPages).where(eq(customPages.id, id)).returning();
+    return deleted ?? null;
+  } catch (error) {
+    console.error('Failed to delete custom page:', error);
+    throw new Error('Eroare la ștergerea paginii.', { cause: error });
+  }
+}
+
+// ============================================================
+// Site Ads (Admin + Public, including moving/floating ads)
+// ============================================================
+export async function getAllSiteAds() {
+  try {
+    return await db.select().from(siteAds).orderBy(desc(siteAds.updatedAt));
+  } catch (error) {
+    console.error('Failed to list site ads:', error);
+    throw new Error('Eroare la încărcarea reclamelor.', { cause: error });
+  }
+}
+
+export async function getActiveSiteAds() {
+  try {
+    return await db
+      .select()
+      .from(siteAds)
+      .where(eq(siteAds.isActive, true))
+      .orderBy(desc(siteAds.updatedAt));
+  } catch (error) {
+    console.error('Failed to fetch active site ads:', error);
+    return [];
+  }
+}
+
+export async function createSiteAd(params: {
+  title: string;
+  bodyText: string;
+  ctaText: string;
+  targetUrl: string;
+  imageUrl: string | null;
+  placement: string;
+  speed: string;
+  accentColor: string;
+  dismissible: boolean;
+  isActive: boolean;
+}) {
+  try {
+    const [created] = await db.insert(siteAds).values(params).returning();
+    return created;
+  } catch (error) {
+    console.error('Failed to create site ad:', error);
+    throw new Error('Eroare la crearea reclamei.', { cause: error });
+  }
+}
+
+export async function updateSiteAd(
+  id: number,
+  params: Partial<{
+    title: string;
+    bodyText: string;
+    ctaText: string;
+    targetUrl: string;
+    imageUrl: string | null;
+    placement: string;
+    speed: string;
+    accentColor: string;
+    dismissible: boolean;
+    isActive: boolean;
+  }>,
+) {
+  try {
+    const [updated] = await db
+      .update(siteAds)
+      .set({
+        ...params,
+        updatedAt: new Date(),
+      })
+      .where(eq(siteAds.id, id))
+      .returning();
+    return updated ?? null;
+  } catch (error) {
+    console.error('Failed to update site ad:', error);
+    throw new Error('Eroare la actualizarea reclamei.', { cause: error });
+  }
+}
+
+export async function deleteSiteAd(id: number) {
+  try {
+    const [deleted] = await db.delete(siteAds).where(eq(siteAds.id, id)).returning();
+    return deleted ?? null;
+  } catch (error) {
+    console.error('Failed to delete site ad:', error);
+    throw new Error('Eroare la ștergerea reclamei.', { cause: error });
+  }
+}
+
+export async function incrementSiteAdClick(id: number) {
+  try {
+    const [updated] = await db
+      .update(siteAds)
+      .set({ clicksCount: sql`${siteAds.clicksCount} + 1` })
+      .where(and(eq(siteAds.id, id), eq(siteAds.isActive, true)))
+      .returning({ id: siteAds.id, targetUrl: siteAds.targetUrl, clicksCount: siteAds.clicksCount });
+    return updated ?? null;
+  } catch (error) {
+    console.error('Failed to increment ad click:', error);
+    return null;
   }
 }

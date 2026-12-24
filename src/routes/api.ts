@@ -1,6 +1,6 @@
 import { Router, type Request, type Response } from 'express';
 import { getClientIp, hashIpAddress } from '../lib/moderation.ts';
-import { voteOnReport } from '../db/queries.ts';
+import { incrementSiteAdClick, voteOnReport } from '../db/queries.ts';
 import { voteRateLimiter } from '../middleware/rateLimit.ts';
 
 export const apiRouter = Router();
@@ -64,5 +64,19 @@ apiRouter.post('/reports/:id/flag', voteRateLimiter, async (req: Request, res: R
   } catch (error) {
     const message = error instanceof Error ? error.message : 'Eroare la raportare.';
     res.status(500).json({ error: message });
+  }
+});
+
+apiRouter.post('/ads/:id/click', voteRateLimiter, async (req: Request, res: Response) => {
+  const adId = Number(req.params['id']);
+  if (!Number.isInteger(adId) || adId <= 0) {
+    res.status(400).json({ error: 'ID reclamă invalid.' });
+    return;
+  }
+  try {
+    const updated = await incrementSiteAdClick(adId);
+    res.json({ ok: Boolean(updated) });
+  } catch {
+    res.status(200).json({ ok: false });
   }
 });

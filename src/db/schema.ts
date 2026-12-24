@@ -182,6 +182,44 @@ export const botEvents = pgTable(
   ],
 );
 
+export const customPages = pgTable(
+  'custom_pages',
+  {
+    id: serial('id').primaryKey(),
+    slug: varchar('slug', { length: 120 }).notNull().unique(),
+    title: varchar('title', { length: 180 }).notNull(),
+    metaDescription: varchar('meta_description', { length: 320 }).notNull().default(''),
+    content: text('content').notNull(),
+    showInNav: boolean('show_in_nav').notNull().default(false),
+    showInFooter: boolean('show_in_footer').notNull().default(true),
+    isPublished: boolean('is_published').notNull().default(true),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [index('idx_custom_pages_published').on(table.isPublished, table.updatedAt)],
+);
+
+export const siteAds = pgTable(
+  'site_ads',
+  {
+    id: serial('id').primaryKey(),
+    title: varchar('title', { length: 120 }).notNull(),
+    bodyText: varchar('body_text', { length: 280 }).notNull().default(''),
+    ctaText: varchar('cta_text', { length: 60 }).notNull().default('Vezi detalii'),
+    targetUrl: varchar('target_url', { length: 500 }).notNull(),
+    imageUrl: varchar('image_url', { length: 500 }),
+    placement: varchar('placement', { length: 32 }).notNull().default('floating_mover'),
+    speed: varchar('speed', { length: 16 }).notNull().default('normal'),
+    accentColor: varchar('accent_color', { length: 24 }).notNull().default('blue'),
+    dismissible: boolean('dismissible').notNull().default(true),
+    isActive: boolean('is_active').notNull().default(true),
+    clicksCount: integer('clicks_count').notNull().default(0),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [index('idx_site_ads_active_placement').on(table.isActive, table.placement)],
+);
+
 export const phoneNumbersRelations = relations(phoneNumbers, ({ many }) => ({
   reports: many(reports),
 }));

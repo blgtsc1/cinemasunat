@@ -41,6 +41,16 @@
       >
         Șterge număr
       </a>
+      <% if (typeof navCustomPages !== 'undefined' && navCustomPages.length > 0) { %>
+        <% navCustomPages.forEach(function (pg) { %>
+        <a
+          href="/pagina/<%= pg.slug %>"
+          class="whitespace-nowrap shrink-0 transition-colors hover:text-white <%= activeNav === ('page:' + pg.slug) ? 'text-blue-400 underline underline-offset-8 decoration-2' : '' %>"
+        >
+          <%= pg.title %>
+        </a>
+        <% }) %>
+      <% } %>
     </nav>
 
     <!-- Zone 3: Single primary action -->
@@ -75,6 +85,58 @@
       <a href="/recente" class="py-2.5 px-2 rounded-md hover:bg-slate-800/80 hover:text-white">Ultimele raportări</a>
       <a href="/prefixe" class="py-2.5 px-2 rounded-md hover:bg-slate-800/80 hover:text-white">Prefixe România</a>
       <a href="/sterge-numar" class="py-2.5 px-2 rounded-md hover:bg-slate-800/80 hover:text-white">Șterge număr (GDPR)</a>
+      <% if (typeof navCustomPages !== 'undefined' && navCustomPages.length > 0) { %>
+        <% navCustomPages.forEach(function (pg) { %>
+        <a href="/pagina/<%= pg.slug %>" class="py-2.5 px-2 rounded-md hover:bg-slate-800/80 hover:text-white"><%= pg.title %></a>
+        <% }) %>
+      <% } %>
     </div>
   </nav>
 </header>
+
+<% if (typeof siteAds !== 'undefined' && siteAds.topBanners && siteAds.topBanners.length > 0) { %>
+  <% const adAccentMap = {
+    blue: 'border-blue-500/40 bg-blue-950/70 text-blue-100',
+    emerald: 'border-emerald-500/40 bg-emerald-950/70 text-emerald-100',
+    amber: 'border-amber-500/40 bg-amber-950/70 text-amber-100',
+    rose: 'border-rose-500/40 bg-rose-950/70 text-rose-100',
+    purple: 'border-purple-500/40 bg-purple-950/70 text-purple-100'
+  }; %>
+  <% siteAds.topBanners.forEach(function (ad) { %>
+  <div data-ad-box="<%= ad.id %>" class="border-b <%= adAccentMap[ad.accentColor] || adAccentMap.blue %>">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 py-2.5 flex flex-wrap items-center justify-between gap-3 text-xs sm:text-sm">
+      <div class="flex items-center gap-3 min-w-0">
+        <% if (ad.imageUrl) { %>
+        <img src="<%= ad.imageUrl %>" alt="" class="w-8 h-8 rounded object-cover shrink-0 border border-white/10" loading="lazy" />
+        <% } %>
+        <div class="min-w-0">
+          <span class="font-bold text-white"><%= ad.title %></span>
+          <% if (ad.bodyText) { %>
+          <span class="ml-2 text-slate-300"><%= ad.bodyText %></span>
+          <% } %>
+        </div>
+      </div>
+      <div class="flex items-center gap-2 shrink-0">
+        <a
+          href="<%= ad.targetUrl %>"
+          data-ad-click="<%= ad.id %>"
+          <%= /^https?:\/\//i.test(ad.targetUrl) ? 'target="_blank" rel="noopener noreferrer sponsored"' : '' %>
+          class="px-3 py-1.5 rounded-lg bg-white/15 hover:bg-white/25 text-white font-semibold text-xs transition-colors"
+        >
+          <%= ad.ctaText %>
+        </a>
+        <% if (ad.dismissible) { %>
+        <button
+          type="button"
+          data-dismiss-ad="<%= ad.id %>"
+          aria-label="Închide reclama"
+          class="w-7 h-7 rounded-md text-slate-300 hover:text-white hover:bg-white/10 flex items-center justify-center cursor-pointer"
+        >
+          &times;
+        </button>
+        <% } %>
+      </div>
+    </div>
+  </div>
+  <% }) %>
+<% } %>

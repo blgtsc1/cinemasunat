@@ -60,7 +60,7 @@ async function startServer() {
 
   // Body & Cookie parsers
   app.use(express.urlencoded({ extended: false, limit: '32kb' }));
-  app.use(express.json({ limit: '64kb' }));
+  app.use(express.json({ limit: '256kb' }));
   app.use(cookieParser());
 
   // Static public assets (precompiled Tailwind CSS & tiny progressive enhancement JS)

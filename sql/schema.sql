@@ -178,3 +178,45 @@ CREATE INDEX IF NOT EXISTS idx_bot_events_created
 
 CREATE INDEX IF NOT EXISTS idx_bot_events_rule
   ON bot_events (rule);
+
+-- ============================================================
+-- Pagini personalizate CMS (/pagina/:slug)
+-- ============================================================
+CREATE TABLE IF NOT EXISTS custom_pages (
+  id SERIAL PRIMARY KEY,
+  slug VARCHAR(120) NOT NULL UNIQUE,
+  title VARCHAR(180) NOT NULL,
+  meta_description VARCHAR(320) NOT NULL DEFAULT '',
+  content TEXT NOT NULL,
+  show_in_nav BOOLEAN NOT NULL DEFAULT FALSE,
+  show_in_footer BOOLEAN NOT NULL DEFAULT TRUE,
+  is_published BOOLEAN NOT NULL DEFAULT TRUE,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_custom_pages_published
+  ON custom_pages (is_published, updated_at DESC);
+
+-- ============================================================
+-- Reclame gestionabile din /admin (inclusiv reclame plimbătoare)
+-- ============================================================
+CREATE TABLE IF NOT EXISTS site_ads (
+  id SERIAL PRIMARY KEY,
+  title VARCHAR(120) NOT NULL,
+  body_text VARCHAR(280) NOT NULL DEFAULT '',
+  cta_text VARCHAR(60) NOT NULL DEFAULT 'Vezi detalii',
+  target_url VARCHAR(500) NOT NULL,
+  image_url VARCHAR(500),
+  placement VARCHAR(32) NOT NULL DEFAULT 'floating_mover',
+  speed VARCHAR(16) NOT NULL DEFAULT 'normal',
+  accent_color VARCHAR(24) NOT NULL DEFAULT 'blue',
+  dismissible BOOLEAN NOT NULL DEFAULT TRUE,
+  is_active BOOLEAN NOT NULL DEFAULT TRUE,
+  clicks_count INTEGER NOT NULL DEFAULT 0,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_site_ads_active_placement
+  ON site_ads (is_active, placement);

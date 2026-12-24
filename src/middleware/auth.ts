@@ -1,6 +1,6 @@
 import crypto from 'crypto';
 import type { Request, Response, NextFunction } from 'express';
-import { getAdminSetting, setAdminSettingIfAbsent } from '../db/queries.ts';
+import { getAdminSetting, setAdminSettingIfAbsent, upsertAdminSetting } from '../db/queries.ts';
 
 export interface AdminAuthRequest extends Request {
   adminIdentity?: {
@@ -12,6 +12,7 @@ export interface AdminAuthRequest extends Request {
 
 const SESSION_COOKIE_NAME = 'cms_admin_session';
 const ADMIN_HASH_SETTING_KEY = 'admin_password_hash';
+const ADMIN_USER_SETTING_KEY = 'admin_username';
 const SESSION_TTL_SECONDS = 60 * 60 * 12; // 12 hours
 
 // Ephemeral in-memory signing secret fallback (never persisted or put in .env.example)
@@ -39,29 +40,84 @@ export function verifyPasswordScrypt(password: string, storedHash: string): bool
   return safeEqual(derivedHex, expectedHex);
 }
 
+export async function getConfiguredAdminUsername(): Promise<string> {
+  const dbUser = (await getAdminSetting(ADMIN_USER_SETTING_KEY))?.trim();
+  if (dbUser && dbUser.length >= 2) {
+    return dbUser;
+  }
+  return process.env['ADMIN_USER']?.trim() || 'admin';
+}
+
 export async function getPasswordAuthState(): Promise<{
   envConfigured: boolean;
   claimedInDb: boolean;
   needsFirstRunClaim: boolean;
+  adminUser: string;
 }> {
-  const envPass = process.env['ADMIN_PASSWORD']?.trim();
-  if (envPass && envPass.length > 0) {
-    return { envConfigured: true, claimedInDb: false, needsFirstRunClaim: false };
-  }
-  const dbHash = await getAdminSetting(ADMIN_HASH_SETTING_KEY);
+  const [dbHash, adminUser] = await Promise.all([
+    getAdminSetting(ADMIN_HASH_SETTING_KEY),
+    getConfiguredAdminUsername(),
+  ]);
   const claimedInDb = Boolean(dbHash);
-  return { envConfigured: false, claimedInDb, needsFirstRunClaim: !claimedInDb };
+  const envPass = process.env['ADMIN_PASSWORD']?.trim();
+  const envConfigured = Boolean(envPass && envPass.length > 0);
+  return {
+    envConfigured,
+    claimedInDb,
+    needsFirstRunClaim: !claimedInDb && !envConfigured,
+    adminUser,
+  };
 }
 
 export async function verifyAdminPassword(password: string): Promise<boolean> {
   if (!password) return false;
+  const dbHash = await getAdminSetting(ADMIN_HASH_SETTING_KEY);
+  if (dbHash) {
+    return verifyPasswordScrypt(password, dbHash);
+  }
   const envPass = process.env['ADMIN_PASSWORD']?.trim();
   if (envPass && envPass.length > 0) {
     return safeEqual(password, envPass);
   }
-  const dbHash = await getAdminSetting(ADMIN_HASH_SETTING_KEY);
-  if (!dbHash) return false;
-  return verifyPasswordScrypt(password, dbHash);
+  return false;
+}
+
+export async function changeAdminCredentials(params: {
+  currentPassword: string;
+  newPassword?: string;
+  newUsername?: string;
+}): Promise<{ ok: boolean; username?: string; error?: string }> {
+  if (!(await verifyAdminPassword(params.currentPassword))) {
+    return { ok: false, error: 'Parola curentă este incorectă.' };
+  }
+
+  const nextUser = typeof params.newUsername === 'string' ? params.newUsername.trim() : '';
+  const nextPass = typeof params.newPassword === 'string' ? params.newPassword : '';
+
+  if (!nextUser && !nextPass) {
+    return { ok: false, error: 'Introdu o parolă nouă sau un nume de utilizator nou.' };
+  }
+
+  if (nextUser && !/^[a-zA-Z0-9._-]{2,40}$/.test(nextUser)) {
+    return {
+      ok: false,
+      error: 'Utilizatorul poate conține între 2 și 40 caractere (litere, cifre, ., _, -).',
+    };
+  }
+
+  if (nextPass && (nextPass.length < 8 || nextPass.length > 128)) {
+    return { ok: false, error: 'Parola nouă trebuie să aibă între 8 și 128 de caractere.' };
+  }
+
+  if (nextUser) {
+    await upsertAdminSetting(ADMIN_USER_SETTING_KEY, nextUser);
+  }
+  if (nextPass) {
+    await upsertAdminSetting(ADMIN_HASH_SETTING_KEY, hashPasswordScrypt(nextPass));
+  }
+
+  const finalUsername = nextUser || (await getConfiguredAdminUsername());
+  return { ok: true, username: finalUsername };
 }
 
 export async function claimInitialAdminPassword(password: string): Promise<{ ok: boolean; error?: string }> {
@@ -189,7 +245,7 @@ export const requireAdmin = async (
       if (sep !== -1) {
         const username = decoded.slice(0, sep);
         const password = decoded.slice(sep + 1);
-        const expectedUser = process.env['ADMIN_USER']?.trim() || 'admin';
+        const expectedUser = await getConfiguredAdminUsername();
         if (safeEqual(username, expectedUser) && (await verifyAdminPassword(password))) {
           req.adminIdentity = { method: 'basic', username };
           next();
