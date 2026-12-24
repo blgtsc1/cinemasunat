@@ -49,6 +49,9 @@ export function buildSeoMeta(params: {
   const sameAsLinks = [
     'https://github.com/blgtsc1/cinemasunat',
     'https://deepwiki.com/blgtsc1/cinemasunat',
+    'https://huggingface.co/blgtsc1',
+    'https://huggingface.co/cinemasunat',
+    'https://huggingface.co/spaces/cinemasunat/cinemasunat',
   ];
 
   const graph: Record<string, unknown>[] = [
