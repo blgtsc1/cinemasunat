@@ -175,6 +175,46 @@
     </div>
   </section>
 
+  <!-- Pending Evaluation Numbers (registered without reviews yet) -->
+  <% if (typeof pendingPhones !== 'undefined' && pendingPhones.length > 0) { %>
+  <section class="max-w-6xl mx-auto px-4 sm:px-6 pb-12">
+    <div class="flex flex-wrap items-baseline justify-between gap-4 pb-4 border-b border-slate-800">
+      <div>
+        <h2 class="font-display text-xl font-bold text-white">Numere în așteptarea primei evaluări</h2>
+        <p class="mt-1 text-xs text-slate-400">
+          Numere verificate recent care încă nu au comentarii. Dacă ai primit un apel de la unul dintre ele, lasă prima raportare.
+        </p>
+      </div>
+      <a href="/in-asteptare" class="text-sm font-semibold text-blue-400 hover:text-blue-300 hover:underline whitespace-nowrap shrink-0">
+        Vezi toate<%= stats.pendingNumbers ? ' (' + stats.pendingNumbers.toLocaleString('ro-RO') + ')' : '' %> &rarr;
+      </a>
+    </div>
+
+    <div class="mt-5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
+      <% pendingPhones.forEach(function (p) { %>
+      <a
+        href="/numar/<%= p.phone %>"
+        class="group rounded-xl border border-slate-800 bg-[#111827] px-4 py-3.5 hover:border-blue-500/60 hover:bg-slate-800/50 transition-colors flex items-center justify-between gap-3"
+      >
+        <div class="min-w-0">
+          <p class="font-mono-num text-sm font-bold text-white group-hover:text-blue-300 transition-colors truncate">
+            <%= p.displayPhone %>
+          </p>
+          <p class="mt-0.5 text-xs text-slate-400 truncate">
+            <span><%= p.typeLabel %></span>
+            <span aria-hidden="true"> · </span>
+            <span><%= p.county || p.operator || 'România' %></span>
+          </p>
+        </div>
+        <span class="shrink-0 text-xs font-semibold text-blue-400 group-hover:text-blue-300 whitespace-nowrap">
+          Evaluează &rarr;
+        </span>
+      </a>
+      <% }) %>
+    </div>
+  </section>
+  <% } %>
+
   <!-- Helpful Civic Info Section -->
   <section class="bg-[#0d1321] border-t border-slate-800/90">
     <div class="max-w-6xl mx-auto px-4 sm:px-6 py-12">
@@ -199,6 +239,32 @@
           </p>
         </div>
       </div>
+
+      <% if (typeof faqs !== 'undefined' && faqs.length > 0) { %>
+      <div class="mt-12 pt-10 border-t border-slate-800/90">
+        <div class="flex flex-wrap items-baseline justify-between gap-4">
+          <h2 class="font-display text-xl font-bold text-white">Întrebări frecvente</h2>
+          <div class="flex items-center gap-4 text-xs font-semibold text-blue-400">
+            <a href="/prefixe" class="hover:text-blue-300 hover:underline">Dicționar prefixe ANCOM</a>
+            <a href="/locator" class="hover:text-blue-300 hover:underline">Harta României</a>
+            <a href="/sterge-numar" class="hover:text-blue-300 hover:underline">Ștergere GDPR</a>
+          </div>
+        </div>
+        <div class="mt-6 grid grid-cols-1 md:grid-cols-2 gap-4">
+          <% faqs.forEach(function (item) { %>
+          <details class="group rounded-xl border border-slate-800 bg-[#111827]/80 open:border-slate-700">
+            <summary class="cursor-pointer list-none px-5 py-4 flex items-center justify-between gap-3 text-sm font-semibold text-white select-none">
+              <span><%= item.question %></span>
+              <span class="shrink-0 text-slate-400 group-open:rotate-45 transition-transform text-base leading-none" aria-hidden="true">+</span>
+            </summary>
+            <div class="px-5 pb-4 text-sm text-slate-400 leading-relaxed border-t border-slate-800/60 pt-3">
+              <%= item.answer %>
+            </div>
+          </details>
+          <% }) %>
+        </div>
+      </div>
+      <% } %>
     </div>
   </section>
 </main>

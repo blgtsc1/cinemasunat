@@ -50,6 +50,55 @@
     updateCounter();
   }
 
+  // Copy phone number button on /numar/:phone
+  document.addEventListener('click', function (e) {
+    var copyBtn = e.target.closest('[data-copy-phone]');
+    if (copyBtn) {
+      var phoneVal = copyBtn.getAttribute('data-copy-phone') || '';
+      if (!phoneVal) return;
+      var originalLabel = copyBtn.getAttribute('data-original-label') || copyBtn.textContent || 'Copiază numărul';
+      copyBtn.setAttribute('data-original-label', originalLabel);
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(phoneVal).then(function () {
+          copyBtn.textContent = 'Copiat!';
+          copyBtn.classList.add('text-emerald-300', 'border-emerald-700');
+          setTimeout(function () {
+            copyBtn.textContent = originalLabel;
+            copyBtn.classList.remove('text-emerald-300', 'border-emerald-700');
+          }, 1800);
+        }).catch(function () {});
+      }
+      return;
+    }
+
+    // Quick-fill report preset chips on /numar/:phone
+    var quickBtn = e.target.closest('[data-quick-verdict]');
+    if (quickBtn) {
+      var qVerdict = quickBtn.getAttribute('data-quick-verdict');
+      var qCategory = quickBtn.getAttribute('data-quick-category');
+      var qText = quickBtn.getAttribute('data-quick-text') || '';
+
+      if (qVerdict) {
+        var radio = document.querySelector('input[name="verdict"][value="' + qVerdict + '"]');
+        if (radio) radio.checked = true;
+      }
+      if (qCategory) {
+        var catSelect = document.getElementById('category-select');
+        if (catSelect) catSelect.value = qCategory;
+      }
+      if (commentInput && qText) {
+        var currentVal = commentInput.value.trim();
+        var lastPreset = commentInput.getAttribute('data-last-preset') || '';
+        if (!currentVal || currentVal === lastPreset) {
+          commentInput.value = qText;
+          commentInput.setAttribute('data-last-preset', qText);
+          commentInput.dispatchEvent(new Event('input'));
+        }
+        commentInput.focus();
+      }
+    }
+  });
+
   // Prefix filter on /prefixe page
   var prefixFilter = document.getElementById('prefix-filter');
   if (prefixFilter) {

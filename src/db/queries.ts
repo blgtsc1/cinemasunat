@@ -391,7 +391,7 @@ export async function flushSearchBuffersToDb(payload: {
 
 export async function getHomepageData() {
   try {
-    const [topSpam, recentComments, totalsRow, todayRow] = await Promise.all([
+    const [topSpam, recentComments, pendingPhones, totalsRow, todayRow] = await Promise.all([
       db
         .select({
           phone: phoneNumbers.phone,
@@ -430,8 +430,24 @@ export async function getHomepageData() {
 
       db
         .select({
+          phone: phoneNumbers.phone,
+          displayPhone: phoneNumbers.displayPhone,
+          numberType: phoneNumbers.numberType,
+          county: phoneNumbers.county,
+          operator: phoneNumbers.operator,
+          searchCount: phoneNumbers.searchCount,
+          createdAt: phoneNumbers.createdAt,
+        })
+        .from(phoneNumbers)
+        .where(and(eq(phoneNumbers.isBlocked, false), eq(phoneNumbers.reportCount, 0)))
+        .orderBy(desc(phoneNumbers.searchCount), desc(phoneNumbers.createdAt))
+        .limit(12),
+
+      db
+        .select({
           totalNumbers: sql<number>`COUNT(*)::int`,
           indexableNumbers: sql<number>`COUNT(*) FILTER (WHERE ${phoneNumbers.reportCount} > 0 AND ${phoneNumbers.isBlocked} = false)::int`,
+          pendingNumbers: sql<number>`COUNT(*) FILTER (WHERE ${phoneNumbers.reportCount} = 0 AND ${phoneNumbers.isBlocked} = false)::int`,
           totalReports: sql<number>`COALESCE(SUM(${phoneNumbers.reportCount}), 0)::int`,
           totalSearches: sql<number>`COALESCE(SUM(${phoneNumbers.searchCount}), 0)::int`,
           totalSpamScam: sql<number>`COALESCE(SUM(${phoneNumbers.spamCount} + ${phoneNumbers.scamCount}), 0)::int`,
@@ -448,8 +464,11 @@ export async function getHomepageData() {
     return {
       topSpam,
       recentComments,
+      pendingPhones,
       stats: {
+        totalNumbers: totalsRow[0]?.totalNumbers ?? 0,
         indexableNumbers: totalsRow[0]?.indexableNumbers ?? 0,
+        pendingNumbers: totalsRow[0]?.pendingNumbers ?? 0,
         totalReports: totalsRow[0]?.totalReports ?? 0,
         totalSearches: totalsRow[0]?.totalSearches ?? 0,
         totalSpamScam: totalsRow[0]?.totalSpamScam ?? 0,
@@ -517,6 +536,41 @@ export async function getRecentReportsList(limit = 40, offset = 0) {
   } catch (error) {
     console.error('Failed to fetch recent reports:', error);
     throw new Error('Eroare la încărcarea raportărilor recente.', { cause: error });
+  }
+}
+
+export async function getPendingNumbersList(limit = 100, offset = 0) {
+  try {
+    const [items, totalRow] = await Promise.all([
+      db
+        .select({
+          phone: phoneNumbers.phone,
+          displayPhone: phoneNumbers.displayPhone,
+          numberType: phoneNumbers.numberType,
+          county: phoneNumbers.county,
+          operator: phoneNumbers.operator,
+          searchCount: phoneNumbers.searchCount,
+          createdAt: phoneNumbers.createdAt,
+        })
+        .from(phoneNumbers)
+        .where(and(eq(phoneNumbers.isBlocked, false), eq(phoneNumbers.reportCount, 0)))
+        .orderBy(desc(phoneNumbers.searchCount), desc(phoneNumbers.createdAt), phoneNumbers.phone)
+        .limit(limit)
+        .offset(offset),
+
+      db
+        .select({ total: count() })
+        .from(phoneNumbers)
+        .where(and(eq(phoneNumbers.isBlocked, false), eq(phoneNumbers.reportCount, 0))),
+    ]);
+
+    return {
+      items,
+      total: Number(totalRow[0]?.total ?? 0),
+    };
+  } catch (error) {
+    console.error('Failed to fetch pending numbers list:', error);
+    throw new Error('Eroare la încărcarea numerelor în așteptarea evaluării.', { cause: error });
   }
 }
 
@@ -775,5 +829,62 @@ export async function adminProcessRemovalRequest(params: {
   } catch (error) {
     console.error('Admin failed processing GDPR request:', error);
     throw new Error('Eroare la procesarea cererii GDPR.', { cause: error });
+  }
+}
+
+export async function adminBulkImportPhones(rawInputs: string[]) {
+  const uniqueParsed = new Map<string, ReturnType<typeof parseRomanianPhone>>();
+  const invalid: string[] = [];
+
+  for (const raw of rawInputs) {
+    const trimmed = raw.trim();
+    if (!trimmed) continue;
+    const parsed = parseRomanianPhone(trimmed);
+    if (!parsed) {
+      if (invalid.length < 50) invalid.push(trimmed);
+      continue;
+    }
+    if (!uniqueParsed.has(parsed.canonical)) {
+      uniqueParsed.set(parsed.canonical, parsed);
+    }
+  }
+
+  const values = Array.from(uniqueParsed.values())
+    .filter((p): p is NonNullable<typeof p> => Boolean(p))
+    .map((p) => ({
+      phone: p.canonical,
+      displayPhone: p.display,
+      numberType: p.numberType,
+      county: p.county,
+      operator: p.operator,
+    }));
+
+  if (values.length === 0) {
+    return {
+      totalValid: 0,
+      inserted: 0,
+      existing: 0,
+      invalidCount: invalid.length,
+      invalidSamples: invalid.slice(0, 10),
+    };
+  }
+
+  try {
+    const insertedRows = await db
+      .insert(phoneNumbers)
+      .values(values)
+      .onConflictDoNothing({ target: phoneNumbers.phone })
+      .returning({ phone: phoneNumbers.phone });
+
+    return {
+      totalValid: values.length,
+      inserted: insertedRows.length,
+      existing: values.length - insertedRows.length,
+      invalidCount: invalid.length,
+      invalidSamples: invalid.slice(0, 10),
+    };
+  } catch (error) {
+    console.error('Admin bulk phone import failed:', error);
+    throw new Error('Eroare la importul numerelor de telefon.', { cause: error });
   }
 }

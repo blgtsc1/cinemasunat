@@ -1,10 +1,12 @@
 import { Router, type NextFunction, type Request, type Response } from 'express';
 import {
+  getTypeLabel,
   normalizeRomanianPhone,
   parseRomanianPhone,
   ROMANIA_COUNTY_PREFIXES,
   ROMANIA_MOBILE_PREFIXES,
   ROMANIA_SPECIAL_PREFIXES,
+  type PhoneNumberType,
 } from '../lib/phone-ro.ts';
 import {
   getRiskPresentation,
@@ -25,6 +27,7 @@ import {
   getApprovedReportsForPhone,
   getHomepageData,
   getIndexablePhonesPage,
+  getPendingNumbersList,
   getPhoneRecordByCanonical,
   getRecentReportsList,
   getTodayIso,
@@ -52,6 +55,39 @@ const HOMEPAGE_CACHE_KEY = 'cache:homepage:v1';
 const HOMEPAGE_CACHE_TTL = 45; // 45 secunde cache Redis pentru trafic SEO mare
 const LLMS_CACHE_KEY = 'cache:llms:v1';
 const RSS_CACHE_KEY = 'cache:rss:v1';
+
+const HOMEPAGE_FAQS = [
+  {
+    question: 'Cum pot verifica gratuit cine m-a sunat din România?',
+    answer:
+      'Introdu numărul în bara de căutare de pe prima pagină în orice format uzual (07xx..., +40..., 021..., 037x...). Vei vedea imediat rețeaua inițială ANCOM, județul pentru numerele fixe geografice, localizarea pe hartă și raportările comunității.',
+  },
+  {
+    question: 'Ce reprezintă numerele de telefon care încep cu 037 (sau +40 37)?',
+    answer:
+      'Prefixul 037x este alocat în România numerelor fixe independente de locație (VoIP / naționale). Este utilizat frecvent de call-center-uri, companii de telecomunicații, curieri, bănci, dar și de campanii de telemarketing sau sondaje.',
+  },
+  {
+    question: 'Prefixul indică întotdeauna operatorul curent al unui număr mobil?',
+    answer:
+      'Nu neapărat. Prefixele 072–079 arată operatorul inițial conform alocărilor ANCOM (Vodafone, Orange, Digi, Telekom), însă din cauza portabilității numerelor în România, un abonat poate fi mutat ulterior în altă rețea păstrând același număr.',
+  },
+  {
+    question: 'Cum se calculează scorul de risc (Sigur, Neutru, Suspect, Spam, Țeapă)?',
+    answer:
+      'Scorul de risc (0–100%) este calculat automat și ponderat exclusiv din verdictele aprobate trimise de utilizatori reali. Numerele fără raportări primesc starea „Fără raportări încă” până când cineva lasă o primă evaluare.',
+  },
+  {
+    question: 'Ce fac dacă un apelant pretinde că este de la bancă, ANAF sau Poliție?',
+    answer:
+      'Închide imediat apelul și nu divulga date de card, coduri SMS/OTP, CNP sau credențiale de internet banking. Sună tu înapoi pe numărul oficial publicat pe site-ul instituției sau pe spatele cardului, apoi raportează numărul pe CineMaSunat pentru a-i proteja pe ceilalți.',
+  },
+  {
+    question: 'Cum pot cere ștergerea numărului meu personal de pe CineMaSunat (GDPR)?',
+    answer:
+      'Poți trimite o solicitare gratuită prin formularul dedicat /sterge-numar în temeiul Art. 17 GDPR. După verificare, comentariile sunt șterse permanent, numărul este blocat pentru raportări noi și marcat cu noindex.',
+  },
+];
 
 function escapeXml(input: string): string {
   return String(input || '')
@@ -90,6 +126,7 @@ publicRouter.get('/', publicPageRateLimiter, async (req: Request, res: Response)
       robots: 'index, follow',
       breadcrumbs: [{ name: 'Acasă', url: '/' }],
       pageType: 'WebPage',
+      faq: HOMEPAGE_FAQS,
     });
 
     res.render('home', {
@@ -107,6 +144,11 @@ publicRouter.get('/', publicPageRateLimiter, async (req: Request, res: Response)
         verdictTextClass: getVerdictTextClass(c.verdict),
         relativeDate: formatRelativeRo(c.createdAt),
       })),
+      pendingPhones: (data.pendingPhones ?? []).map((p) => ({
+        ...p,
+        typeLabel: getTypeLabel((p.numberType as PhoneNumberType) || 'fix'),
+      })),
+      faqs: HOMEPAGE_FAQS,
       stats: data.stats,
     });
   } catch (error) {
@@ -554,6 +596,59 @@ publicRouter.get('/top-spam', publicPageRateLimiter, async (req: Request, res: R
         breadcrumbs: [{ name: 'Acasă', url: '/' }],
       }),
       activeNav: 'top-spam',
+    });
+  }
+});
+
+publicRouter.get('/in-asteptare', publicPageRateLimiter, async (req: Request, res: Response) => {
+  try {
+    const pageRaw = Number(req.query['pagina']);
+    const page = Number.isInteger(pageRaw) && pageRaw > 0 ? pageRaw : 1;
+    const perPage = 100;
+    const { items, total } = await getPendingNumbersList(perPage, (page - 1) * perPage);
+    const totalPages = Math.max(1, Math.ceil(total / perPage));
+
+    const seo = buildSeoMeta({
+      req,
+      path: '/in-asteptare',
+      title: 'Numere în așteptarea primei evaluări – CineMaSunat',
+      description:
+        'Listă de numere de telefon din România care încă nu au comentarii aprobate. Alege un număr de la care ai primit apel și lasă prima evaluare.',
+      robots: 'noindex, follow',
+      breadcrumbs: [
+        { name: 'Acasă', url: '/' },
+        { name: 'În așteptarea evaluării', url: '/in-asteptare' },
+      ],
+      pageType: 'CollectionPage',
+    });
+
+    res.render('pending', {
+      seo,
+      activeNav: '',
+      total,
+      page,
+      totalPages,
+      items: items.map((p, idx) => ({
+        ...p,
+        rank: (page - 1) * perPage + idx + 1,
+        typeLabel: getTypeLabel((p.numberType as PhoneNumberType) || 'fix'),
+      })),
+    });
+  } catch (error) {
+    console.error('Pending numbers page failed:', error);
+    res.status(500).render('error', {
+      statusCode: 500,
+      heading: 'Eroare temporară',
+      message: 'Nu am putut încărca lista de numere.',
+      seo: buildSeoMeta({
+        req,
+        path: '/in-asteptare',
+        title: 'Eroare – CineMaSunat',
+        description: 'Eroare temporară.',
+        robots: 'noindex, nofollow',
+        breadcrumbs: [{ name: 'Acasă', url: '/' }],
+      }),
+      activeNav: '',
     });
   }
 });

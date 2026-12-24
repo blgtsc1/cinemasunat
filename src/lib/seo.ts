@@ -5,6 +5,11 @@ export interface BreadcrumbItem {
   url: string;
 }
 
+export interface FaqItem {
+  question: string;
+  answer: string;
+}
+
 export interface SeoMeta {
   title: string;
   description: string;
@@ -40,6 +45,7 @@ export function buildSeoMeta(params: {
   robots: 'index, follow' | 'noindex, follow' | 'noindex, nofollow';
   breadcrumbs: BreadcrumbItem[];
   pageType?: 'WebPage' | 'CollectionPage' | 'SearchResultsPage';
+  faq?: FaqItem[];
 }): SeoMeta {
   const baseUrl = getBaseUrl(params.req);
   const siteName = getSiteName();
@@ -96,6 +102,21 @@ export function buildSeoMeta(params: {
       })),
     },
   ];
+
+  if (params.faq && params.faq.length > 0) {
+    graph.push({
+      '@type': 'FAQPage',
+      '@id': `${canonical}#faq`,
+      mainEntity: params.faq.map((item) => ({
+        '@type': 'Question',
+        name: item.question,
+        acceptedAnswer: {
+          '@type': 'Answer',
+          text: item.answer,
+        },
+      })),
+    });
+  }
 
   const jsonLd = JSON.stringify({
     '@context': 'https://schema.org',

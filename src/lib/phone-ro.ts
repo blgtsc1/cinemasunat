@@ -106,6 +106,7 @@ export const ROMANIA_MOBILE_PREFIXES: MobileOperatorEntry[] = [
   { prefix: '0701', operator: 'Lycamobile / MVNO', networkNote: 'Operator virtual mobil (posibil portat în altă rețea)' },
   { prefix: '0711', operator: 'Orange / Telekom Mobile', networkNote: 'Rețea mobilă națională (posibil portat în altă rețea)' },
   { prefix: '0712', operator: 'Orange România', networkNote: 'Rețea mobilă națională (posibil portat în altă rețea)' },
+  { prefix: '071', operator: 'Rețea Mobilă România', networkNote: 'Alocare mobilă națională 071x (posibil portat în altă rețea)' },
   { prefix: '072', operator: 'Vodafone România', networkNote: 'Prefix istoric Vodafone (posibil portat în altă rețea)' },
   { prefix: '073', operator: 'Vodafone România', networkNote: 'Prefix Vodafone România (posibil portat în altă rețea)' },
   { prefix: '074', operator: 'Orange România', networkNote: 'Prefix istoric Orange (posibil portat în altă rețea)' },
@@ -212,7 +213,11 @@ export function normalizeRomanianPhone(rawInput: string): string | null {
     cleaned = '0' + cleaned.slice(3);
   } else if (cleaned.startsWith('0040')) {
     cleaned = '0' + cleaned.slice(4);
-  } else if (cleaned.startsWith('40') && cleaned.length === 11 && /^40[23789]/.test(cleaned)) {
+  } else if (
+    cleaned.startsWith('40') &&
+    ((cleaned.length === 11 && /^40[23789]/.test(cleaned)) ||
+      (cleaned.length === 8 && /^40219\d{3}$/.test(cleaned)))
+  ) {
     cleaned = '0' + cleaned.slice(2);
   } else if (cleaned.startsWith('+')) {
     // Reject non-Romanian or malformed international prefixes beyond digits
@@ -229,8 +234,18 @@ export function normalizeRomanianPhone(rawInput: string): string | null {
     return cleaned;
   }
 
+  // Bucharest 7-digit short fixed numbers (021 9xxx, e.g. call centers, couriers, clinics)
+  if (/^0219\d{3}$/.test(cleaned)) {
+    return cleaned;
+  }
+
   // Romanian 9-digit missing leading zero (e.g. 722123456, 312291234, 212345678)
   if (/^[23789]\d{8}$/.test(cleaned)) {
+    return '0' + cleaned;
+  }
+
+  // Bucharest 6-digit missing leading zero (219xxx -> 0219xxx)
+  if (/^219\d{3}$/.test(cleaned)) {
     return '0' + cleaned;
   }
 
@@ -249,11 +264,14 @@ export function formatRomanianPhone(canonical: string): string {
     }
     return `${canonical.slice(0, 4)} ${canonical.slice(4, 7)} ${canonical.slice(7, 10)}`;
   }
+  if (canonical.length === 7 && canonical.startsWith('021')) {
+    return `${canonical.slice(0, 3)} ${canonical.slice(3, 7)}`;
+  }
   return canonical;
 }
 
 export function formatInternationalPhone(canonical: string): string {
-  if (canonical.length === 10 && canonical.startsWith('0')) {
+  if ((canonical.length === 10 || canonical.length === 7) && canonical.startsWith('0')) {
     return `+40 ${formatRomanianPhone(canonical).slice(1)}`;
   }
   return canonical;
@@ -397,19 +415,21 @@ export function parseRomanianPhone(rawInput: string): ParsedRomanianPhone | null
     };
   }
 
-  // Geographic fixed 021 / 031 (Bucharest & Ilfov)
+  // Geographic fixed 021 / 031 (Bucharest & Ilfov, including 7-digit 021 9xxx short fixed numbers)
   const prefix3 = canonical.slice(0, 3);
   if (prefix3 === '021' || prefix3 === '031') {
     const entry = COUNTY_BY_PREFIX.get(prefix3)!;
+    const isBucharestShort = canonical.length === 7 && canonical.startsWith('0219');
     return {
       canonical,
       display,
       international,
       numberType: 'fix',
-      typeLabel: getTypeLabel('fix'),
+      typeLabel: isBucharestShort ? 'Fix scurt (București)' : getTypeLabel('fix'),
       county: entry.county,
-      operator:
-        prefix3 === '021'
+      operator: isBucharestShort
+        ? 'Număr scurt fix București (call-center / servicii)'
+        : prefix3 === '021'
           ? 'Rețea fixă istorică (Orange Communications / fost Romtelecom)'
           : 'Rețea fixă alternativă (Digi, Vodafone, Orange, etc.)',
       portabilityNote: 'Număr geografic fix (posibil portat între operatori de telefonie fixă).',

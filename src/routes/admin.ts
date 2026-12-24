@@ -12,6 +12,7 @@ import {
 import { adminApiRateLimiter, adminAuthRateLimiter } from '../middleware/rateLimit.ts';
 import {
   adminBlockOrUnblockPhone,
+  adminBulkImportPhones,
   adminDeleteReport,
   adminProcessRemovalRequest,
   adminUpdateReportStatus,
@@ -148,6 +149,45 @@ adminRouter.delete('/reports/:id', requireAdmin, async (req: AdminAuthRequest, r
     res.json({ ok: true });
   } catch (error) {
     const msg = error instanceof Error ? error.message : 'Eroare la ștergerea raportării.';
+    res.status(500).json({ error: msg });
+  }
+});
+
+adminRouter.post('/phones/import', requireAdmin, async (req: AdminAuthRequest, res: Response) => {
+  const rawPhones = req.body?.phones;
+  let items: string[] = [];
+
+  if (typeof rawPhones === 'string') {
+    items = rawPhones
+      .split(/[\r\n,;]+/)
+      .map((s) => s.trim())
+      .filter(Boolean);
+  } else if (Array.isArray(rawPhones)) {
+    items = rawPhones
+      .filter((item): item is string => typeof item === 'string')
+      .map((s) => s.trim())
+      .filter(Boolean);
+  } else {
+    res.status(400).json({ error: 'Trimite o listă de numere (text pe linii sau array).' });
+    return;
+  }
+
+  if (items.length === 0) {
+    res.status(400).json({ error: 'Lista de numere este goală.' });
+    return;
+  }
+
+  if (items.length > 500) {
+    res.status(400).json({ error: 'Poți importa maximum 500 de numere per cerere.' });
+    return;
+  }
+
+  try {
+    const result = await adminBulkImportPhones(items);
+    await cacheStore.invalidateKeys('cache:homepage:v1', 'cache:llms:v1', 'cache:rss:v1');
+    res.json({ ok: true, ...result });
+  } catch (error) {
+    const msg = error instanceof Error ? error.message : 'Eroare la importul numerelor.';
     res.status(500).json({ error: msg });
   }
 });

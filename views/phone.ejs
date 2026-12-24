@@ -15,9 +15,18 @@
 
       <div class="mt-4 flex flex-col lg:flex-row lg:items-start lg:justify-between gap-6">
         <div>
-          <h1 class="font-display text-2xl sm:text-4xl font-extrabold tracking-tight text-white">
-            <span class="font-mono-num"><%= phone.display %></span> – Cine m-a sunat?
-          </h1>
+          <div class="flex flex-wrap items-center gap-3">
+            <h1 class="font-display text-2xl sm:text-4xl font-extrabold tracking-tight text-white">
+              <span class="font-mono-num"><%= phone.display %></span> – Cine m-a sunat?
+            </h1>
+            <button
+              type="button"
+              data-copy-phone="<%= phone.canonical %>"
+              class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-slate-700 bg-slate-900/90 text-xs font-semibold text-slate-300 hover:text-white hover:border-slate-500 transition-colors cursor-pointer"
+            >
+              Copiază numărul
+            </button>
+          </div>
           <p class="mt-2 text-sm text-slate-400">
             Format internațional: <span class="font-mono-num font-medium text-slate-200"><%= phone.international %></span>
             <span aria-hidden="true"> · </span>
@@ -162,6 +171,56 @@
             <div class="hidden" aria-hidden="true">
               <label for="website_url">Nu completa acest câmp</label>
               <input id="website_url" name="website_url" type="text" tabindex="-1" autocomplete="off" />
+            </div>
+
+            <!-- Quick-fill templates to speed up genuine community reports -->
+            <div>
+              <p class="text-xs font-semibold text-slate-400">Completare rapidă (opțional)</p>
+              <div class="mt-2 flex flex-wrap gap-1.5">
+                <% const quickPresets = [
+                  {
+                    label: 'Apel silențios',
+                    verdict: 'spam',
+                    category: 'Apel silențios',
+                    text: 'Am răspuns la apel, dar nu a vorbit nimeni și s-a închis după câteva secunde.'
+                  },
+                  {
+                    label: 'Telemarketing',
+                    verdict: 'spam',
+                    category: 'Telemarketing',
+                    text: 'Apel insistent cu oferte comerciale nesolicitate.'
+                  },
+                  {
+                    label: 'Falsă bancă / ANAF',
+                    verdict: 'teapa',
+                    category: 'Țeapă / Phishing',
+                    text: 'Apel suspect care pretinde a fi din partea unei bănci sau instituții și solicită date confidențiale.'
+                  },
+                  {
+                    label: 'Sondaj telefonic',
+                    verdict: 'neutru',
+                    category: 'Sondaj',
+                    text: 'Apel pentru participare la un sondaj telefonic.'
+                  },
+                  {
+                    label: 'Curier legitim',
+                    verdict: 'sigur',
+                    category: 'Curier',
+                    text: 'Apel legitim legat de livrarea unui colet sau a unei comenzi.'
+                  }
+                ]; %>
+                <% quickPresets.forEach(function (preset) { %>
+                <button
+                  type="button"
+                  data-quick-verdict="<%= preset.verdict %>"
+                  data-quick-category="<%= preset.category %>"
+                  data-quick-text="<%= preset.text %>"
+                  class="px-2.5 py-1 rounded-md border border-slate-700/90 bg-[#090d16] text-xs font-medium text-slate-300 hover:border-blue-500/70 hover:text-white transition-colors cursor-pointer"
+                >
+                  <%= preset.label %>
+                </button>
+                <% }) %>
+              </div>
             </div>
 
             <!-- Verdict -->
