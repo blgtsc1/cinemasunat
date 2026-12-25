@@ -10,13 +10,33 @@ export interface FaqItem {
   answer: string;
 }
 
+export interface WebAppSchema {
+  name: string;
+  description: string;
+  url: string;
+  category?: string;
+}
+
+export interface HowToSchema {
+  name: string;
+  description: string;
+  steps: Array<{ name: string; text: string }>;
+}
+
+export interface ItemListSchema {
+  name: string;
+  items: Array<{ name: string; url: string }>;
+}
+
 export interface SeoMeta {
   title: string;
   description: string;
   canonical: string;
-  robots: 'index, follow' | 'noindex, follow' | 'noindex, nofollow';
+  robots: string;
   siteName: string;
   ogType: string;
+  ogImage: string;
+  ogImageAlt: string;
   jsonLd: string;
 }
 
@@ -37,6 +57,12 @@ export function getSiteName(): string {
   return process.env['SITE_NAME']?.trim() || 'CineMaSunat';
 }
 
+function toAbsoluteUrl(baseUrl: string, rawUrl: string): string {
+  if (/^https?:\/\//i.test(rawUrl)) return rawUrl;
+  const normalized = rawUrl.startsWith('/') ? rawUrl : `/${rawUrl}`;
+  return `${baseUrl}${normalized === '/' ? '' : normalized}`;
+}
+
 export function buildSeoMeta(params: {
   req?: Request;
   path: string;
@@ -46,11 +72,22 @@ export function buildSeoMeta(params: {
   breadcrumbs: BreadcrumbItem[];
   pageType?: 'WebPage' | 'CollectionPage' | 'SearchResultsPage';
   faq?: FaqItem[];
+  webApp?: WebAppSchema;
+  howTo?: HowToSchema;
+  itemList?: ItemListSchema;
+  dateModified?: Date | string | null;
 }): SeoMeta {
   const baseUrl = getBaseUrl(params.req);
   const siteName = getSiteName();
   const normalizedPath = params.path.startsWith('/') ? params.path : `/${params.path}`;
   const canonical = `${baseUrl}${normalizedPath === '/' ? '' : normalizedPath}`;
+  const ogImage = `${baseUrl}/static/img/og-cover.png`;
+  const logoUrl = `${baseUrl}/static/favicon.svg`;
+
+  const robotsMeta =
+    params.robots === 'index, follow'
+      ? 'index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1'
+      : params.robots;
 
   const sameAsLinks = [
     'https://github.com/blgtsc1/cinemasunat',
@@ -60,12 +97,41 @@ export function buildSeoMeta(params: {
     'https://huggingface.co/spaces/cinemasunat/cinemasunat',
   ];
 
+  const modifiedIso = params.dateModified
+    ? new Date(params.dateModified).toISOString()
+    : undefined;
+
+  const webPageNode: Record<string, unknown> = {
+    '@type': params.pageType || 'WebPage',
+    '@id': `${canonical}#webpage`,
+    url: canonical,
+    name: params.title,
+    description: params.description,
+    inLanguage: 'ro-RO',
+    isPartOf: { '@id': `${baseUrl}/#website` },
+    about: { '@id': `${baseUrl}/#organization` },
+    primaryImageOfPage: {
+      '@type': 'ImageObject',
+      url: ogImage,
+      width: 1200,
+      height: 630,
+    },
+  };
+  if (modifiedIso && !Number.isNaN(Date.parse(modifiedIso))) {
+    webPageNode['dateModified'] = modifiedIso;
+  }
+
   const graph: Record<string, unknown>[] = [
     {
       '@type': 'Organization',
       '@id': `${baseUrl}/#organization`,
       name: siteName,
       url: baseUrl,
+      logo: {
+        '@type': 'ImageObject',
+        url: logoUrl,
+      },
+      image: ogImage,
       sameAs: sameAsLinks,
     },
     {
@@ -81,16 +147,7 @@ export function buildSeoMeta(params: {
         'query-input': 'required name=search_term_string',
       },
     },
-    {
-      '@type': params.pageType || 'WebPage',
-      '@id': `${canonical}#webpage`,
-      url: canonical,
-      name: params.title,
-      description: params.description,
-      inLanguage: 'ro-RO',
-      isPartOf: { '@id': `${baseUrl}/#website` },
-      about: { '@id': `${baseUrl}/#organization` },
-    },
+    webPageNode,
     {
       '@type': 'BreadcrumbList',
       '@id': `${canonical}#breadcrumb`,
@@ -98,7 +155,7 @@ export function buildSeoMeta(params: {
         '@type': 'ListItem',
         position: idx + 1,
         name: item.name,
-        item: item.url.startsWith('http') ? item.url : `${baseUrl}${item.url === '/' ? '' : item.url}`,
+        item: toAbsoluteUrl(baseUrl, item.url),
       })),
     },
   ];
@@ -118,6 +175,57 @@ export function buildSeoMeta(params: {
     });
   }
 
+  if (params.webApp) {
+    graph.push({
+      '@type': 'WebApplication',
+      '@id': `${canonical}#webapp`,
+      name: params.webApp.name,
+      description: params.webApp.description,
+      url: toAbsoluteUrl(baseUrl, params.webApp.url),
+      applicationCategory: params.webApp.category || 'SecurityApplication',
+      operatingSystem: 'Web, Android, iOS',
+      inLanguage: 'ro-RO',
+      isAccessibleForFree: true,
+      offers: {
+        '@type': 'Offer',
+        price: '0',
+        priceCurrency: 'RON',
+      },
+      publisher: { '@id': `${baseUrl}/#organization` },
+    });
+  }
+
+  if (params.howTo && params.howTo.steps.length > 0) {
+    graph.push({
+      '@type': 'HowTo',
+      '@id': `${canonical}#howto`,
+      name: params.howTo.name,
+      description: params.howTo.description,
+      inLanguage: 'ro-RO',
+      step: params.howTo.steps.map((s, idx) => ({
+        '@type': 'HowToStep',
+        position: idx + 1,
+        name: s.name,
+        text: s.text,
+      })),
+    });
+  }
+
+  if (params.itemList && params.itemList.items.length > 0) {
+    graph.push({
+      '@type': 'ItemList',
+      '@id': `${canonical}#itemlist`,
+      name: params.itemList.name,
+      numberOfItems: params.itemList.items.length,
+      itemListElement: params.itemList.items.map((it, idx) => ({
+        '@type': 'ListItem',
+        position: idx + 1,
+        name: it.name,
+        url: toAbsoluteUrl(baseUrl, it.url),
+      })),
+    });
+  }
+
   const jsonLd = JSON.stringify({
     '@context': 'https://schema.org',
     '@graph': graph,
@@ -127,9 +235,11 @@ export function buildSeoMeta(params: {
     title: params.title,
     description: params.description,
     canonical,
-    robots: params.robots,
+    robots: robotsMeta,
     siteName,
     ogType: 'website',
+    ogImage,
+    ogImageAlt: `${siteName} – Verificare Numere de Telefon România & Anti-Spam`,
     jsonLd,
   };
 }

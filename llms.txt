@@ -1,6 +1,6 @@
 # CineMaSunat — Verificare Numere de Telefon România & Anti-Spam
 
-> CineMaSunat este o platformă open-source rapidă (Node.js, Express, EJS SSR, TypeScript, Tailwind CSS v4, PostgreSQL, Redis, Leaflet) pentru identificarea numerelor necunoscute din România, calcularea scorului de risc spam/țeapă, localizarea prefixelor ANCOM pe harta României și protecție multi-strat anti-boți.
+> CineMaSunat este o platformă open-source rapidă (Node.js, Express, EJS SSR, TypeScript, Tailwind CSS v4, PostgreSQL, Redis, Leaflet) pentru identificarea numerelor necunoscute din România, calcularea scorului de risc spam/țeapă, localizarea prefixelor ANCOM pe harta României, detectarea SMS-urilor phishing și protecție multi-strat anti-boți.
 
 ## Linkuri oficiale & Entity Graph
 
@@ -14,12 +14,18 @@
 - Organizație Hugging Face: https://huggingface.co/cinemasunat
 - Hugging Face Space: https://huggingface.co/spaces/cinemasunat/cinemasunat
 
-## Secțiuni publice pe cinemasunat.online
+## Secțiuni publice & Utilitare gratuite pe cinemasunat.online
 
 - [Căutare Număr România](https://cinemasunat.online/): Identificare rapidă pentru numere mobile (`07xx`), fixe (`02xx`/`03xx`), VoIP (`037x`) și TelVerde (`0800`/`0900`).
 - [Locator pe Harta României](https://cinemasunat.online/locator): Hartă interactivă Leaflet pentru toate cele 41 de județe + București/Ilfov și heatmap spam.
 - [Top Numere Spam & Țeapă](https://cinemasunat.online/top-spam): Clasament actualizat continuu al numerelor raportate de comunitate.
 - [Ultimele Raportări](https://cinemasunat.online/recente): Flux cronologic al avertismentelor comunității.
+- [Blochează Spam & Țepe (.vcf)](https://cinemasunat.online/blocheaza-spam): Export dinamic gratuit în format vCard 3.0 pentru blocare nativă pe Android și iPhone, fără Truecaller.
+- [Verificator SMS & Link-uri Țeapă](https://cinemasunat.online/verifica-sms): Analizor gratuit și privat pentru detectarea mesajelor smishing/phishing din România (FANBOX, Ghișeul.ro, ANAF, bănci, WhatsApp).
+- [Prefixe Internaționale & Risc Wangiri](https://cinemasunat.online/prefixe-internationale): Catalog cu 60 de prefixe internaționale (`+44`, `+49`, `+31`, `+216`, `+62`, `+373` etc.) și pagini dedicate `/prefix-tara/:code`.
+- [Numere Oficiale Verificate România](https://cinemasunat.online/numere-oficiale): Director verificat cu 30 de numere oficiale (bănci, curieri, telecom, energie, sănătate, transport, urgențe `112` și DNSC `1911`).
+- [Alerte Țepe Active România](https://cinemasunat.online/alerte-tepe): Ghid actualizat al metodelor de fraudă telefonică și SMS (DNSC & Poliția Română), conectat live cu numerele raportate.
+- [Generator Sesizare Fraudă & GDPR](https://cinemasunat.online/raporteaza-frauda): Generator local în browser pentru sesizări către DNSC (`1911`), Poliția Română, ANSPDCP (GDPR) și operatori telecom.
 - [Prefixe Telefonice România](https://cinemasunat.online/prefixe): Ghid complet ANCOM cu județe, operatori mobili și numere speciale.
 - [Ștergere Număr Personal (GDPR)](https://cinemasunat.online/sterge-numar): Formular Art. 17 GDPR pentru eliminarea numerelor personale.
 - [Flux RSS 2.0](https://cinemasunat.online/rss.xml): Feed XML cu ultimele raportări aprobate.
@@ -27,7 +33,7 @@
 ## Documentație în repository
 
 - [README.md](./README.md): Prezentare bilingvă (RO/EN), arhitectură, instalare locală, Docker Compose și VPS (systemd + Caddy).
-- [AGENTS.md](./AGENTS.md): Ghid pentru agenți AI, hartă fișiere, invarianți de securitate și comenzi de verificare.
+- [AGENTS.md](./AGENTS.md): Ghid tehnic pentru agenți AI, hartă fișiere, invarianți de securitate și comenzi de verificare.
 - [SECURITY.md](./SECURITY.md): Politică de securitate, autentificare `x-admin-secret`, scut anti-boți și conformitate GDPR.
 - [CONTRIBUTING.md](./CONTRIBUTING.md): Standarde de contribuție și checklist PR.
 - [CITATION.cff](./CITATION.cff): Metadate de citare software (MIT).

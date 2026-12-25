@@ -190,6 +190,13 @@ async function loadCachedHomepageData() {
 }
 
 // ============================================================
+// 0. Favicon redirect (prevents 404 from browsers & Googlebot)
+// ============================================================
+publicRouter.get('/favicon.ico', (_req: Request, res: Response) => {
+  res.redirect(301, '/static/favicon.svg');
+});
+
+// ============================================================
 // 1. Homepage (SSR + Redis Cache)
 // ============================================================
 publicRouter.get('/', publicPageRateLimiter, async (req: Request, res: Response) => {
@@ -325,16 +332,43 @@ async function renderPhonePage(
     !isBlocked && reportCount >= 1 ? 'index, follow' : 'noindex, follow';
 
   const locationContext = parsed.county ? ` (${parsed.county})` : '';
+  const latestReportSnippet =
+    reportList.length > 0
+      ? reportList[0].comment.replace(/\s+/g, ' ').trim().slice(0, 110)
+      : '';
   const verdictSnippet =
     reportCount > 0
-      ? `Verdict comunitate: ${risk.title} (${risk.score}% risc) pe baza a ${reportCount} ${reportCount === 1 ? 'raportări' : 'raportări'}.`
+      ? `Verdict: ${risk.title} (${risk.score}% risc) din ${reportCount} ${reportCount === 1 ? 'raportare' : 'raportări'}.${latestReportSnippet ? ' ' + latestReportSnippet : ''}`
       : 'Momentan fără raportări. Vezi rețeaua, tipul numărului și adaugă primul comentariu.';
+
+  const pageTitle =
+    !isBlocked && reportCount >= 1
+      ? `${parsed.display} (${parsed.canonical}) – ${risk.title} (${risk.score}%) | Cine m-a sunat?`
+      : `${parsed.canonical} – Cine m-a sunat? Verdict și raportări`;
+
+  const phoneFaqs =
+    !isBlocked && reportCount >= 1
+      ? [
+          {
+            question: `Cine m-a sunat de pe numărul ${parsed.display} (${parsed.canonical})?`,
+            answer: `Numărul ${parsed.display} are evaluarea „${risk.title}” (${risk.score}% risc) pe CineMaSunat, pe baza a ${reportCount} ${reportCount === 1 ? 'raportare aprobată' : 'raportări aprobate'}.${latestReportSnippet ? ' Ultima observație a comunității: ' + latestReportSnippet : ''}`,
+          },
+          {
+            question: `Din ce rețea sau județ este numărul ${parsed.display}?`,
+            answer: `Conform alocărilor ANCOM, ${parsed.display} este un număr ${parsed.typeLabel}${parsed.county ? ' din zona ' + parsed.county : ''}${parsed.operator ? ' (' + parsed.operator + ')' : ''}. Numerele pot fi portate ulterior în altă rețea.`,
+          },
+          {
+            question: `Cum pot bloca sau solicita ștergerea numărului ${parsed.display}?`,
+            answer: `Poți bloca apelurile nedorite descărcând lista gratuită vCard (.vcf) din secțiunea Blochează Spam, iar dacă numărul îți aparține ca persoană fizică poți solicita ștergerea conform Art. 17 GDPR prin formularul /sterge-numar.`,
+          },
+        ]
+      : undefined;
 
   const seo = buildSeoMeta({
     req,
     path: `/numar/${parsed.canonical}`,
-    title: `${parsed.canonical} – Cine m-a sunat? Verdict și raportări`,
-    description: `Verifică numărul ${parsed.display}${locationContext}. ${verdictSnippet}`,
+    title: pageTitle,
+    description: `Verifică numărul ${parsed.display}${locationContext}. ${verdictSnippet}`.slice(0, 165),
     robots,
     breadcrumbs: [
       { name: 'Acasă', url: '/' },
@@ -342,7 +376,11 @@ async function renderPhonePage(
       { name: parsed.display, url: `/numar/${parsed.canonical}` },
     ],
     pageType: 'WebPage',
+    faq: phoneFaqs,
+    dateModified: record?.lastReportedAt || record?.updatedAt || null,
   });
+
+  res.setHeader('Link', `<${seo.canonical}>; rel="canonical"`);
 
   res.render('phone', {
     seo,
@@ -602,6 +640,12 @@ publicRouter.get('/locator', searchRateLimiter, async (req: Request, res: Respon
         { name: 'Locator hartă', url: '/locator' },
       ],
       pageType: 'WebPage',
+      webApp: {
+        name: 'Locator Număr de Telefon pe Harta României – CineMaSunat',
+        description:
+          'Instrument gratuit de localizare pe hartă a prefixelor telefonice din România (41 județe + București/Ilfov) și heatmap comunitar anti-spam.',
+        url: '/locator',
+      },
     });
 
     res.render('locator', {
@@ -743,6 +787,13 @@ publicRouter.get('/top-spam', publicPageRateLimiter, async (req: Request, res: R
         { name: 'Top spam', url: '/top-spam' },
       ],
       pageType: 'CollectionPage',
+      itemList: {
+        name: 'Top Numere Spam și Țeapă România',
+        items: items.slice(0, 20).map((it) => ({
+          name: `${it.displayPhone} (${it.riskScore}% risc · ${it.reportCount} raportări)`,
+          url: `/numar/${it.phone}`,
+        })),
+      },
     });
 
     res.render('top-spam', {
@@ -942,6 +993,30 @@ publicRouter.get('/blocheaza-spam', publicPageRateLimiter, async (req: Request, 
       ],
       pageType: 'WebPage',
       faq: faqs,
+      webApp: {
+        name: 'Generator Listă Blocare Spam & Țepe România (.vcf)',
+        description:
+          'Generează și descarcă gratuit un fișier vCard (.vcf) cu cele mai raportate numere spam și țeapă din România pentru blocare nativă pe Android și iPhone.',
+        url: '/blocheaza-spam',
+      },
+      howTo: {
+        name: 'Cum blochezi numerele de spam și țeapă din România în 10 secunde (Android & iPhone)',
+        description: 'Ghid în 3 pași pentru importul și blocarea contactului anti-spam .vcf fără aplicații externe.',
+        steps: [
+          {
+            name: 'Descarcă lista gratuită vCard (.vcf)',
+            text: 'Apasă butonul „Descarcă Lista Completă Spam & Țepe” pentru a salva fișierul CineMaSunat-Lista-Spam-Romania.vcf pe telefon.',
+          },
+          {
+            name: 'Importă contactul în agenda telefonului',
+            text: 'Deschide fișierul .vcf descărcat pe Android (Google Contacts / Samsung) sau iPhone (Safari → Salvați contact nou) pentru a crea un singur contact cu toate numerele.',
+          },
+          {
+            name: 'Blochează contactul',
+            text: 'Deschide contactul „⛔ Spam & Țepe România (CineMaSunat)” și apasă opțiunea „Blochează numerele / Blocați acest apelant”.',
+          },
+        ],
+      },
     });
 
     res.render('block-spam', {
@@ -1052,6 +1127,12 @@ publicRouter.get('/verifica-sms', publicPageRateLimiter, (req: Request, res: Res
     ],
     pageType: 'WebPage',
     faq: faqs,
+    webApp: {
+      name: 'Verificator SMS, WhatsApp & Link-uri Țeapă România',
+      description:
+        'Analizor gratuit și privat pentru detectarea mesajelor phishing (fals curier, falsă bancă, Ghișeul.ro, ANAF, WhatsApp „votează copilul”) și verificarea numerelor din text.',
+      url: '/verifica-sms',
+    },
   });
 
   res.render('verify-sms', {
@@ -1092,6 +1173,12 @@ publicRouter.get('/prefixe-internationale', publicPageRateLimiter, (req: Request
     ],
     pageType: 'WebPage',
     faq: faqs,
+    webApp: {
+      name: 'Verificator Prefixe Internaționale & Risc Wangiri',
+      description:
+        'Identifică instant țara de origine pentru orice prefix internațional (+44, +49, +31, +216, +62 etc.) și verifică riscul de apeluri Wangiri sau spam WhatsApp.',
+      url: '/prefixe-internationale',
+    },
   });
 
   res.render('international-prefixes', {
@@ -1180,6 +1267,13 @@ publicRouter.get('/numere-oficiale', publicPageRateLimiter, (req: Request, res: 
       { name: 'Numere oficiale România', url: '/numere-oficiale' },
     ],
     pageType: 'CollectionPage',
+    itemList: {
+      name: 'Numere Oficiale Verificate România (Bănci, Curieri, Telecom, Urgențe, Sănătate)',
+      items: OFFICIAL_NUMBERS.map((o) => ({
+        name: `${o.name} – ${o.displayPhone}`,
+        url: `/numar/${o.canonicalPhone}`,
+      })),
+    },
   });
 
   res.render('official-numbers', {
@@ -1223,6 +1317,12 @@ publicRouter.get('/raporteaza-frauda', publicPageRateLimiter, (req: Request, res
     ],
     pageType: 'WebPage',
     faq: faqs,
+    webApp: {
+      name: 'Generator Sesizare Fraudă Telefonică & GDPR (DNSC 1911 / Poliție / ANSPDCP)',
+      description:
+        'Creează gratuit și 100% local în browser modele de sesizare pentru DNSC (1911), Poliția Română, ANSPDCP (telemarketing ilegal GDPR) sau operatorul telecom.',
+      url: '/raporteaza-frauda',
+    },
   });
 
   res.render('report-fraud', {
@@ -1277,6 +1377,13 @@ publicRouter.get('/alerte-tepe', publicPageRateLimiter, async (req: Request, res
         { name: 'Alerte țepe active', url: '/alerte-tepe' },
       ],
       pageType: 'CollectionPage',
+      itemList: {
+        name: 'Alerte Țepe Telefonice și SMS Active în România',
+        items: SCAM_SCENARIOS.map((sc) => ({
+          name: sc.title,
+          url: `/alerte-tepe#${sc.slug}`,
+        })),
+      },
     });
 
     res.render('scam-alerts', {
