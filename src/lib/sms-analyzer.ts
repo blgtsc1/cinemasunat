@@ -321,8 +321,8 @@ export function analyzeSuspiciousMessage(rawText: string): SmsAnalysisResult {
     },
     {
       test: () =>
-        /(mi-am schimbat numarul|telefon nou|am spart telefonul|mama|tata)/.test(plain) &&
-        /(bani|urgent|transfer|iban|revolut|imprumut|plata)/.test(plain),
+        /\b(mi-am schimbat numarul|telefon nou|am spart telefonul|mama|tata)\b/.test(plain) &&
+        /\b(bani|urgent|transfer|iban|revolut|imprumut|plata)\b/.test(plain),
       severity: 'critic',
       title: 'Tipar „Mi-am schimbat numărul / Am nevoie urgentă de bani”',
       detail:
