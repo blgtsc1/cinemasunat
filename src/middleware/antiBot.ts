@@ -19,7 +19,7 @@ const STRICT_MODE_CACHE_KEY = 'setting:anti_bot_strict_mode';
 
 // Crawlere SEO, motoare de căutare AI & social preview legitime — permise explicit pe GET / HEAD
 const LEGITIMATE_SEO_BOT_RE =
-  /googlebot|google-extended|google-inspectiontool|adsbot-google|mediapartners-google|bingbot|msnbot|oai-searchbot|chatgpt-user|gptbot|perplexitybot|perplexity-user|claudebot|claude-web|anthropic-ai|applebot-extended|applebot|duckduckbot|slurp|yandexbot|facebookexternalhit|facebot|twitterbot|whatsapp|telegrambot|linkedinbot|discordbot/i;
+  /googlebot|google-extended|google-inspectiontool|googleother|adsbot-google|mediapartners-google|bingbot|bingpreview|msnbot|oai-searchbot|chatgpt-user|gptbot|perplexitybot|perplexity-user|claudebot|claude-web|anthropic-ai|mistralai-user|meta-externalagent|applebot-extended|applebot|duckduckbot|slurp|yandexbot|seznambot|yeti|qwantify|facebookexternalhit|facebot|twitterbot|whatsapp|telegrambot|linkedinbot|discordbot/i;
 
 // Boți agresivi, scrapere și unelte de atac / scanare vulnerabilități
 const MALICIOUS_BOT_UA_RE =

@@ -46,6 +46,7 @@ import {
 } from '../lib/international-prefixes.ts';
 import { OFFICIAL_CATEGORIES, OFFICIAL_NUMBERS } from '../lib/official-numbers.ts';
 import { SCAM_SCENARIOS } from '../lib/scam-alerts.ts';
+import { notifyIndexNow, notifyWebSubRss } from '../lib/indexnow.ts';
 import { renderSafeMarkdown } from '../lib/markdown.ts';
 import {
   gdprRateLimiter,
@@ -576,6 +577,8 @@ publicRouter.post('/numar/:phone/raporteaza', reportRateLimiter, async (req: Req
     });
 
     await cacheStore.invalidateKeys(HOMEPAGE_CACHE_KEY, LLMS_CACHE_KEY, RSS_CACHE_KEY);
+    void notifyIndexNow([`/numar/${canonical}`, '/recente', '/top-spam', '/']);
+    void notifyWebSubRss();
     res.redirect(303, `/numar/${canonical}?raportat=1#comentarii`);
   } catch (error) {
     const message =
@@ -1626,6 +1629,41 @@ publicRouter.get('/robots.txt', (req: Request, res: Response) => {
     'Disallow: /admin',
     'Disallow: /api/',
     '',
+    'User-agent: Applebot',
+    'Allow: /',
+    'Disallow: /admin',
+    'Disallow: /api/',
+    '',
+    'User-agent: DuckDuckBot',
+    'Allow: /',
+    'Disallow: /admin',
+    'Disallow: /api/',
+    '',
+    'User-agent: YandexBot',
+    'Allow: /',
+    'Disallow: /admin',
+    'Disallow: /api/',
+    '',
+    'User-agent: Slurp',
+    'Allow: /',
+    'Disallow: /admin',
+    'Disallow: /api/',
+    '',
+    'User-agent: SeznamBot',
+    'Allow: /',
+    'Disallow: /admin',
+    'Disallow: /api/',
+    '',
+    'User-agent: Yeti',
+    'Allow: /',
+    'Disallow: /admin',
+    'Disallow: /api/',
+    '',
+    'User-agent: Qwantify',
+    'Allow: /',
+    'Disallow: /admin',
+    'Disallow: /api/',
+    '',
     '# Aggressive SEO scrapers blocked',
     'User-agent: AhrefsBot',
     'Disallow: /',
@@ -1811,6 +1849,7 @@ publicRouter.get('/rss.xml', publicPageRateLimiter, async (req: Request, res: Re
       '    <title>CineMaSunat – Ultimele raportări numere necunoscute România</title>',
       `    <link>${escapeXml(`${baseUrl}/`)}</link>`,
       `    <atom:link href="${escapeXml(`${baseUrl}/rss.xml`)}" rel="self" type="application/rss+xml" />`,
+      '    <atom:link href="https://pubsubhubbub.appspot.com/" rel="hub" />',
       '    <description>Flux RSS cu cele mai recente raportări comunitare de numere necunoscute, telemarketing, spam și tentative de țeapă din România.</description>',
       '    <language>ro</language>',
       `    <lastBuildDate>${lastBuildDate}</lastBuildDate>`,

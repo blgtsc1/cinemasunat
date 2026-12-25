@@ -34,6 +34,7 @@ import { cacheStore } from '../lib/redis.ts';
 import { hashIpAddress, validateAndFilterComment } from '../lib/moderation.ts';
 import { REPORT_CATEGORIES, VALID_VERDICTS, type ReportVerdict } from '../lib/risk.ts';
 import { isSafeHttpOrRelativeUrl, normalizePageSlug } from '../lib/markdown.ts';
+import { notifyIndexNow, notifyWebSubRss } from '../lib/indexnow.ts';
 import { invalidateStrictModeCache, maskIpAddress } from '../middleware/antiBot.ts';
 import {
   getAdminBotSecurityData,
@@ -295,6 +296,8 @@ adminRouter.post('/reports', requireAdmin, async (req: AdminAuthRequest, res: Re
       ipHash: hashIpAddress(adminKey),
     });
     await cacheStore.invalidateKeys('cache:homepage:v1', 'cache:llms:v1', 'cache:rss:v1');
+    void notifyIndexNow([`/numar/${canonical}`, '/recente', '/top-spam', '/']);
+    void notifyWebSubRss();
     res.json({ ok: true, ...created });
   } catch (error) {
     const msg = error instanceof Error ? error.message : 'Eroare la salvarea raportării.';
@@ -320,6 +323,7 @@ adminRouter.post('/reports/bulk', requireAdmin, async (req: AdminAuthRequest, re
   }
 
   let createdCount = 0;
+  const createdPhones: string[] = [];
   const errors: string[] = [];
 
   for (let i = 0; i < entries.length; i++) {
@@ -355,6 +359,7 @@ adminRouter.post('/reports/bulk', requireAdmin, async (req: AdminAuthRequest, re
         ipHash: hashIpAddress(`admin-bulk:${req.adminIdentity?.username || 'admin'}:${Date.now()}:${i}`),
       });
       createdCount += 1;
+      createdPhones.push(`/numar/${canonical}`);
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'eroare la salvare';
       errors.push(`Linia ${i + 1} (${canonical}): ${msg}`);
@@ -363,6 +368,8 @@ adminRouter.post('/reports/bulk', requireAdmin, async (req: AdminAuthRequest, re
 
   if (createdCount > 0) {
     await cacheStore.invalidateKeys('cache:homepage:v1', 'cache:llms:v1', 'cache:rss:v1');
+    void notifyIndexNow([...createdPhones, '/recente', '/top-spam', '/']);
+    void notifyWebSubRss();
   }
 
   res.json({
@@ -420,6 +427,9 @@ adminRouter.post('/pages', requireAdmin, async (req: AdminAuthRequest, res: Resp
       isPublished,
     });
     await cacheStore.invalidateKeys('cache:site-chrome:v1');
+    if (isPublished) {
+      void notifyIndexNow([`/pagina/${page.slug}`, '/']);
+    }
     res.json({ ok: true, page });
   } catch (error) {
     const msg = error instanceof Error ? error.message : 'Eroare la crearea paginii.';
