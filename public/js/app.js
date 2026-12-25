@@ -791,6 +791,17 @@
       if (el) el.addEventListener('input', buildFraudTemplate);
       if (el) el.addEventListener('change', buildFraudTemplate);
     });
+    document.querySelectorAll('[data-fraud-demo]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        if (frAuthority) frAuthority.value = btn.getAttribute('data-fr-auth') || 'dnsc';
+        if (frPhone) frPhone.value = btn.getAttribute('data-fr-phone') || '';
+        if (frDate && !frDate.value.trim()) frDate.value = new Date().toLocaleString('ro-RO');
+        if (frChannel) frChannel.value = btn.getAttribute('data-fr-channel') || 'Apel telefonic';
+        if (frScenario) frScenario.value = btn.getAttribute('data-fr-scenario') || 'Tentativă de fraudă bancară / phishing';
+        if (frDetails) frDetails.value = btn.getAttribute('data-fr-details') || '';
+        buildFraudTemplate();
+      });
+    });
     buildFraudTemplate();
 
     if (frCopyBtn) {

@@ -2,22 +2,25 @@
 <%- include('partials/header') %>
 
 <main class="flex-1">
-  <section class="bg-gradient-to-b from-[#111827] via-[#0d1321] to-[#090d16] border-b border-slate-800/90">
+  <section class="cms-hero border-b border-slate-800/90">
     <div class="max-w-6xl mx-auto px-4 sm:px-6 py-10 sm:py-14">
       <nav aria-label="Breadcrumb" class="text-xs text-slate-400 flex items-center gap-2">
-        <a href="/" class="hover:text-blue-400">Acasă</a>
+        <a href="/" class="hover:text-cyan-300">Acasă</a>
         <span aria-hidden="true">/</span>
-        <a href="/prefixe" class="hover:text-blue-400">Prefixe România</a>
+        <a href="/prefixe" class="hover:text-cyan-300">Prefixe România</a>
         <span aria-hidden="true">/</span>
         <span class="text-slate-200">Prefixe internaționale</span>
       </nav>
 
       <div class="mt-4 max-w-3xl">
-        <h1 class="font-display text-3xl sm:text-4xl font-extrabold tracking-tight text-white text-balance">
+        <span class="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/30">
+          60 țări · Protecție Wangiri & WhatsApp Spam
+        </span>
+        <h1 class="mt-3 font-display text-3xl sm:text-4xl font-extrabold tracking-tight cms-title-gradient text-balance">
           Prefixe internaționale — Ce țară m-a sunat?
         </h1>
-        <p class="mt-3 text-base text-slate-400 leading-relaxed">
-          Introdu un prefix sau un număr complet din străinătate (ex: <code class="font-mono-num text-slate-200">+44</code>, <code class="font-mono-num text-slate-200">0031</code>, <code class="font-mono-num text-slate-200">+216 20...</code>) ca să afli instant țara de origine, fusul orar și nivelul de risc pentru apeluri <strong>Wangiri / ping call</strong> sau spam WhatsApp.
+        <p class="mt-3 text-base text-slate-300 leading-relaxed">
+          Introdu un prefix sau un număr complet din străinătate (ex: <code class="font-mono-num text-cyan-300">+44</code>, <code class="font-mono-num text-cyan-300">0031</code>, <code class="font-mono-num text-cyan-300">+216 20...</code>) ca să afli instant țara de origine, fusul orar și nivelul de risc pentru apeluri <strong>Wangiri / ping call</strong> sau spam WhatsApp.
         </p>
 
         <form action="/prefixe-internationale" method="GET" class="mt-6 flex flex-col sm:flex-row gap-3">
@@ -25,16 +28,27 @@
             type="text"
             name="q"
             value="<%= rawQuery %>"
-            placeholder="Ex: +44, 0049, +31 612..., +216"
-            class="flex-1 h-12 px-4 rounded-xl border border-slate-700 bg-[#090d16] text-white font-mono-num text-base placeholder:font-sans placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-blue-500"
+            placeholder="Ex: +44, 0049, +31 612..., +216, +62"
+            class="flex-1 h-12 px-4 rounded-xl border border-slate-700/90 bg-[#060913]/90 text-white font-mono-num text-base placeholder:font-sans placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-cyan-500"
           />
           <button
             type="submit"
-            class="h-12 px-6 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-semibold text-sm transition-colors cursor-pointer shrink-0"
+            class="h-12 px-6 rounded-xl cms-btn-primary text-white font-bold text-sm cursor-pointer shrink-0"
           >
             Identifică țara
           </button>
         </form>
+
+        <!-- Quick clickable popular examples -->
+        <div class="mt-3.5 flex flex-wrap items-center gap-2 text-xs">
+          <span class="text-slate-400 font-medium">Exemple căutate frecvent:</span>
+          <a href="/prefixe-internationale?q=%2B44" class="px-2.5 py-1 rounded-lg border border-red-800/60 bg-red-950/40 hover:bg-red-950/70 text-red-200 font-mono-num font-semibold">+44 UK</a>
+          <a href="/prefixe-internationale?q=%2B31" class="px-2.5 py-1 rounded-lg border border-red-800/60 bg-red-950/40 hover:bg-red-950/70 text-red-200 font-mono-num font-semibold">+31 Olanda</a>
+          <a href="/prefixe-internationale?q=%2B62" class="px-2.5 py-1 rounded-lg border border-red-800/60 bg-red-950/40 hover:bg-red-950/70 text-red-200 font-mono-num font-semibold">+62 Indonezia</a>
+          <a href="/prefixe-internationale?q=%2B216" class="px-2.5 py-1 rounded-lg border border-red-800/60 bg-red-950/40 hover:bg-red-950/70 text-red-200 font-mono-num font-semibold">+216 Tunisia</a>
+          <a href="/prefixe-internationale?q=%2B373" class="px-2.5 py-1 rounded-lg border border-amber-800/60 bg-amber-950/40 hover:bg-amber-950/70 text-amber-200 font-mono-num font-semibold">+373 Moldova</a>
+          <a href="/prefixe-internationale?q=%2B49" class="px-2.5 py-1 rounded-lg border border-slate-700 bg-slate-900/80 hover:bg-slate-800 text-slate-200 font-mono-num font-semibold">+49 Germania</a>
+        </div>
 
         <% if (lookup) { %>
           <% if (lookup.entry) { %>
@@ -52,12 +66,12 @@
                   ? 'Risc mediu'
                   : 'Risc scăzut';
           %>
-          <div class="mt-6 rounded-2xl border border-blue-500/40 bg-[#111827] p-6">
+          <div class="mt-6 cms-card rounded-2xl border-cyan-500/50 p-6">
             <div class="flex flex-wrap items-center justify-between gap-3">
               <div>
-                <p class="text-xs font-semibold text-blue-400 uppercase tracking-wider">Rezultat identificare</p>
+                <p class="text-xs font-semibold text-cyan-400 uppercase tracking-wider">Rezultat identificare</p>
                 <h2 class="mt-1 font-display text-2xl font-extrabold text-white">
-                  <span class="font-mono-num text-blue-400"><%= lookup.entry.displayCode %></span> · <%= lookup.entry.countryRo %>
+                  <span class="font-mono-num text-cyan-400"><%= lookup.entry.displayCode %></span> · <%= lookup.entry.countryRo %>
                 </h2>
               </div>
               <span class="px-3 py-1 rounded-lg text-xs font-bold <%= riskBadge %>"><%= riskLabel %></span>
@@ -68,7 +82,7 @@
               <span>·</span>
               <span>Fus orar: <strong class="text-slate-200"><%= lookup.entry.utcOffset %></strong></span>
               <span>·</span>
-              <a href="/prefix-tara/<%= lookup.entry.code %>" class="text-blue-400 hover:text-blue-300 font-semibold hover:underline">
+              <a href="/prefix-tara/<%= lookup.entry.code %>" class="text-cyan-400 hover:text-cyan-300 font-semibold hover:underline">
                 Vezi pagina dedicată <%= lookup.entry.displayCode %> &rarr;
               </a>
             </div>
@@ -83,6 +97,56 @@
     </div>
   </section>
 
+  <!-- Real Romanian Examples of Foreign Spam/Wangiri Calls -->
+  <section class="max-w-6xl mx-auto px-4 sm:px-6 pt-10">
+    <div class="pb-4 border-b border-slate-800/90">
+      <h2 class="font-display text-xl font-bold text-white">Exemple reale de apeluri & mesaje din străinătate raportate în România</h2>
+      <p class="mt-1 text-xs text-slate-400">Cele mai frecvente 4 tipare semnalate în presa românească și de utilizatori — inclusiv cum le oprești pe WhatsApp.</p>
+    </div>
+
+    <div class="mt-5 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div class="cms-card rounded-xl p-5 space-y-2">
+        <div class="flex items-center justify-between">
+          <a href="/prefix-tara/44" class="font-mono-num text-base font-extrabold text-red-400 hover:underline">+44 UK</a>
+          <span class="text-[11px] px-2 py-0.5 rounded bg-red-950/70 text-red-300 border border-red-800/60 font-semibold">Apel & WhatsApp</span>
+        </div>
+        <h3 class="text-sm font-bold text-white">False investiții & joburi</h3>
+        <p class="text-xs text-slate-400 leading-relaxed">Mizează pe faptul că mulți români au rude în UK. Oferă false investiții crypto, joburi remote sau colete blocate.</p>
+      </div>
+
+      <div class="cms-card rounded-xl p-5 space-y-2">
+        <div class="flex items-center justify-between">
+          <a href="/prefix-tara/31" class="font-mono-num text-base font-extrabold text-red-400 hover:underline">+31 Olanda</a>
+          <span class="text-[11px] px-2 py-0.5 rounded bg-red-950/70 text-red-300 border border-red-800/60 font-semibold">Robo-apel</span>
+        </div>
+        <h3 class="text-sm font-bold text-white">Apeluri automate / HR fals</h3>
+        <p class="text-xs text-slate-400 leading-relaxed">Apeluri robotizate în engleză/română („Adaugă acest număr pe WhatsApp pentru un job”) sau platforme crypto false.</p>
+      </div>
+
+      <div class="cms-card rounded-xl p-5 space-y-2">
+        <div class="flex items-center justify-between">
+          <a href="/prefix-tara/62" class="font-mono-num text-base font-extrabold text-red-400 hover:underline">+62 / +91</a>
+          <span class="text-[11px] px-2 py-0.5 rounded bg-amber-950/70 text-amber-300 border border-amber-800/60 font-semibold">Task Scam</span>
+        </div>
+        <h3 class="text-sm font-bold text-white">Like-uri plătite pe YouTube</h3>
+        <p class="text-xs text-slate-400 leading-relaxed">Mesaje din Indonezia (+62) sau India (+91) pe WhatsApp cu sarcini simple plătite, urmate de cereri de „investiție”.</p>
+      </div>
+
+      <div class="cms-card rounded-xl p-5 space-y-2">
+        <div class="flex items-center justify-between">
+          <a href="/prefix-tara/216" class="font-mono-num text-base font-extrabold text-red-400 hover:underline">+216 / +252</a>
+          <span class="text-[11px] px-2 py-0.5 rounded bg-red-950/70 text-red-300 border border-red-800/60 font-semibold">Wangiri</span>
+        </div>
+        <h3 class="text-sm font-bold text-white">Apel pierdut 1 secundă</h3>
+        <p class="text-xs text-slate-400 leading-relaxed">Sună 1–2 secunde din Tunisia (+216), Somalia (+252) sau Nigeria (+234) ca să suni înapoi la tarif internațional mare.</p>
+      </div>
+    </div>
+
+    <div class="mt-4 rounded-xl border border-cyan-500/30 bg-cyan-950/25 px-5 py-3.5 text-xs text-cyan-100 leading-relaxed">
+      <strong class="text-cyan-300">Sfat rapid pentru WhatsApp:</strong> Activează opțiunea <em>Setări → Confidențialitate → Apeluri → Dezactivează sunetul pentru apelanții necunoscuți (Silence unknown callers)</em> pentru a opri instant apelurile spam din străinătate!
+    </div>
+  </section>
+
   <!-- Searchable Directory Table -->
   <section class="max-w-6xl mx-auto px-4 sm:px-6 py-10">
     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-5 border-b border-slate-800">
@@ -94,7 +158,7 @@
         id="intl-filter"
         type="search"
         placeholder="Filtrează țară sau prefix..."
-        class="w-full sm:w-72 h-10 px-3.5 rounded-lg border border-slate-700 bg-[#111827] text-sm text-white placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-blue-500"
+        class="w-full sm:w-72 h-10 px-3.5 rounded-lg border border-slate-700 bg-[#0b1224] text-sm text-white placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-cyan-500"
       />
     </div>
 
@@ -111,30 +175,30 @@
       <a
         href="/prefix-tara/<%= p.code %>"
         data-intl-card="<%= (p.displayCode + ' 00' + p.code + ' ' + p.countryRo + ' ' + p.region).toLowerCase() %>"
-        class="group rounded-xl border border-slate-800 bg-[#111827] p-5 hover:border-blue-500/60 hover:bg-slate-800/50 transition-colors flex flex-col justify-between"
+        class="group cms-card cms-card-hover rounded-xl p-5 flex flex-col justify-between"
       >
         <div>
           <div class="flex items-center justify-between gap-2">
-            <span class="font-mono-num text-lg font-extrabold text-blue-400 group-hover:text-blue-300"><%= p.displayCode %></span>
+            <span class="font-mono-num text-lg font-extrabold text-cyan-400 group-hover:text-cyan-300"><%= p.displayCode %></span>
             <span class="px-2 py-0.5 rounded text-[11px] font-semibold <%= badge %>"><%= rText %></span>
           </div>
           <h3 class="mt-1.5 text-base font-bold text-white"><%= p.countryRo %></h3>
           <p class="mt-0.5 text-xs text-slate-400"><%= p.region %> · <%= p.utcOffset %></p>
           <p class="mt-2.5 text-xs text-slate-300 leading-relaxed line-clamp-3"><%= p.note %></p>
         </div>
-        <p class="mt-3 text-xs font-semibold text-blue-400 group-hover:text-blue-300">Detalii prefix &rarr;</p>
+        <p class="mt-3 text-xs font-semibold text-cyan-400 group-hover:text-cyan-300">Detalii prefix &rarr;</p>
       </a>
       <% }) %>
     </div>
   </section>
 
   <% if (faqs && faqs.length > 0) { %>
-  <section class="bg-[#0d1321] border-t border-slate-800/90">
+  <section class="bg-[#090f1e]/90 border-t border-slate-800/90">
     <div class="max-w-6xl mx-auto px-4 sm:px-6 py-12">
       <h2 class="font-display text-xl font-bold text-white">Întrebări frecvente despre apelurile din străinătate</h2>
       <div class="mt-6 grid grid-cols-1 md:grid-cols-2 gap-4">
         <% faqs.forEach(function (item) { %>
-        <div class="rounded-xl border border-slate-800 bg-[#111827] p-5">
+        <div class="cms-card rounded-xl p-5">
           <h3 class="text-sm font-bold text-white"><%= item.question %></h3>
           <p class="mt-2 text-sm text-slate-400 leading-relaxed"><%= item.answer %></p>
         </div>

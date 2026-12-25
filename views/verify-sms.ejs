@@ -2,23 +2,24 @@
 <%- include('partials/header') %>
 
 <main class="flex-1">
-  <section class="bg-gradient-to-b from-[#111827] via-[#0d1321] to-[#090d16] border-b border-slate-800/90">
+  <section class="cms-hero border-b border-slate-800/90">
     <div class="max-w-6xl mx-auto px-4 sm:px-6 py-10 sm:py-14">
       <nav aria-label="Breadcrumb" class="text-xs text-slate-400 flex items-center gap-2">
-        <a href="/" class="hover:text-blue-400">Acasă</a>
+        <a href="/" class="hover:text-cyan-300">Acasă</a>
         <span aria-hidden="true">/</span>
         <span class="text-slate-200">Verificator SMS & Link-uri Țeapă</span>
       </nav>
 
       <div class="mt-4 max-w-3xl">
-        <span class="inline-flex items-center px-2.5 py-1 rounded-md text-xs font-semibold bg-blue-950/70 text-blue-300 border border-blue-800/70">
+        <span class="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-semibold bg-cyan-500/15 text-cyan-300 border border-cyan-500/30">
+          <span class="w-1.5 h-1.5 rounded-full bg-cyan-400 animate-pulse" aria-hidden="true"></span>
           Analiză instant · Nu salvăm mesajul tău
         </span>
-        <h1 class="mt-3 font-display text-3xl sm:text-4xl font-extrabold tracking-tight text-white text-balance">
+        <h1 class="mt-3 font-display text-3xl sm:text-4xl font-extrabold tracking-tight cms-title-gradient text-balance">
           Verificator SMS, mesaje WhatsApp și link-uri suspecte
         </h1>
-        <p class="mt-3 text-base text-slate-400 leading-relaxed">
-          Ai primit un SMS cu „colet blocat”, un mesaj de la „bancă” sau un link dubios pe WhatsApp? Lipește-l mai jos înainte să dai click. Detectăm automat tiparele active de phishing din România, imitările de brand și verificăm orice număr de telefon din text în baza CineMaSunat.
+        <p class="mt-3 text-base text-slate-300 leading-relaxed">
+          Ai primit un SMS cu „colet blocat”, „amendă Ghișeul.ro”, „rambursare ANAF” sau „votează copilul pe WhatsApp”? Lipește-l mai jos înainte să dai click. Detectăm tiparele active de phishing semnalate în România (DNSC) și verificăm automat numerele din text în baza CineMaSunat.
         </p>
       </div>
     </div>
@@ -28,7 +29,7 @@
     <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
       <!-- Input Form -->
       <div class="lg:col-span-7 space-y-5">
-        <form id="sms-analyzer-form" class="rounded-2xl border border-slate-800 bg-[#111827] p-6 space-y-4">
+        <form id="sms-analyzer-form" class="cms-card rounded-2xl p-6 space-y-4">
           <div class="flex flex-wrap items-center justify-between gap-2">
             <label for="sms-input" class="text-sm font-bold text-white">
               Lipește textul SMS-ului, mesajului WhatsApp sau link-ul suspect
@@ -41,34 +42,62 @@
             rows="6"
             maxlength="2000"
             required
-            placeholder="Ex: Posta Romana: Coletul dumneavoastra nu a putut fi livrat din cauza adresei incomplete. Actualizati adresa in 24h la http://posta-colet-ro.xyz"
-            class="w-full rounded-xl border border-slate-700 bg-[#090d16] p-4 text-sm text-white placeholder:text-slate-500 leading-relaxed focus:outline-none focus:ring-2 focus:ring-blue-500"
+            placeholder="Ex: FANBOX: Aveți un colet la numărul dvs. care nu a putut fi livrat. Alegeți un locker și achitați 11.50 RON: https://fanbox-colet-ro.xyz"
+            class="w-full rounded-xl border border-slate-700/90 bg-[#060913]/90 p-4 text-sm text-white placeholder:text-slate-500 leading-relaxed focus:outline-none focus:ring-2 focus:ring-cyan-500 focus:border-cyan-500"
           ></textarea>
 
-          <!-- 1-click Demo Presets -->
-          <div class="space-y-2">
-            <p class="text-xs font-medium text-slate-400">Testează rapid cu exemple reale de țepe din România:</p>
+          <!-- 1-click Real Romanian DNSC Demo Presets -->
+          <div class="space-y-2.5">
+            <p class="text-xs font-semibold text-slate-300">Testează cu 1 click exemple reale semnalate în România (DNSC & comunitate):</p>
             <div class="flex flex-wrap gap-2">
               <button
                 type="button"
-                data-sms-demo="Posta Romana: Coletul dvs. AWB 99421 este blocat in depozit din cauza adresei incomplete. Va rugam sa actualizati adresa si sa achitati taxa de 11.50 RON in 24 de ore: https://posta-romana-colet.xyz/livrare"
-                class="px-3 py-1.5 rounded-lg border border-slate-700 bg-slate-900 hover:bg-slate-800 text-xs text-slate-300 cursor-pointer"
+                data-sms-demo="FANBOX / Posta Romana: Aveti un colet la numarul dvs. care nu a putut fi livrat din cauza adresei incomplete. Alegeti un locker si achitati taxa de 11.50 RON in 24h: https://posta-romana-colet.xyz/livrare"
+                class="px-3 py-1.5 rounded-lg border border-red-800/60 bg-red-950/40 hover:bg-red-950/70 text-xs font-medium text-red-200 cursor-pointer transition-colors"
               >
-                SMS fals Curier / Colet
+                SMS fals FANBOX / Poștă
               </button>
               <button
                 type="button"
-                data-sms-demo="Buna! Te rog ajuta-ma si voteaza-o pe fiica mea la concursul de dans, mai are nevoie de 2 voturi sa castige bursa! Intra pe linkul asta si baga codul de pe WhatsApp: https://bit.ly/vot-concurs-ro"
-                class="px-3 py-1.5 rounded-lg border border-slate-700 bg-slate-900 hover:bg-slate-800 text-xs text-slate-300 cursor-pointer"
+                data-sms-demo="Ghiseul.ro: Aveti o amenda de circulatie restanta (depasire viteza camera radar) / taxa parcare TPARK neachitata. Achitati urgent in 24 de ore pentru a evita poprirea: https://ghiseul-amenda-ro.top/plata"
+                class="px-3 py-1.5 rounded-lg border border-red-800/60 bg-red-950/40 hover:bg-red-950/70 text-xs font-medium text-red-200 cursor-pointer transition-colors"
               >
-                WhatsApp „Votează copilul”
+                SMS fals Ghișeul / Amendă
               </button>
               <button
                 type="button"
-                data-sms-demo="ALERTA BT Pay: Contul dumneavoastra a fost suspendat temporar pentru o tranzactie neautorizata. Confirmati urgent codul SMS si instalati AnyDesk sau sunati la 0374 875 023. Link: https://bt-pay-verificare.top"
-                class="px-3 py-1.5 rounded-lg border border-slate-700 bg-slate-900 hover:bg-slate-800 text-xs text-slate-300 cursor-pointer"
+                data-sms-demo="Buna! Va rog sa o votati pe Adeline in acest sondaj de dans, este fiica prietenei mele si are nevoie de o bursa! Intra pe link si baga codul de conectare WhatsApp: https://bit.ly/vote-adeline-ro"
+                class="px-3 py-1.5 rounded-lg border border-red-800/60 bg-red-950/40 hover:bg-red-950/70 text-xs font-medium text-red-200 cursor-pointer transition-colors"
+              >
+                WhatsApp „Votează-o pe Adeline”
+              </button>
+              <button
+                type="button"
+                data-sms-demo="ANAF RO: Aveti dreptul la o rambursare de taxe in valoare de 1.240 RON. Introduceti CNP si datele cardului bancar pentru virarea sumei in cont: https://anaf-rambursare-ro.shop/cerere"
+                class="px-3 py-1.5 rounded-lg border border-red-800/60 bg-red-950/40 hover:bg-red-950/70 text-xs font-medium text-red-200 cursor-pointer transition-colors"
+              >
+                Fals ANAF „Rambursare taxe”
+              </button>
+              <button
+                type="button"
+                data-sms-demo="ALERTA BT Pay: Contul dvs. a fost suspendat pentru o tranzactie neautorizata. Confirmati urgent codul SMS si instalati AnyDesk sau sunati la 0374 875 023. Link: https://bt-pay-verificare.top"
+                class="px-3 py-1.5 rounded-lg border border-red-800/60 bg-red-950/40 hover:bg-red-950/70 text-xs font-medium text-red-200 cursor-pointer transition-colors"
               >
                 Falsă Bancă + Număr raportat
+              </button>
+              <button
+                type="button"
+                data-sms-demo="Buna! Suntem de la HR, oferim job part-time online de acasa: castig zilnic 300-800 RON dand like-uri la clipuri pe YouTube si TikTok. Scrie-ne pe Telegram pentru plata instant!"
+                class="px-3 py-1.5 rounded-lg border border-amber-800/60 bg-amber-950/40 hover:bg-amber-950/70 text-xs font-medium text-amber-200 cursor-pointer transition-colors"
+              >
+                Job fals TikTok / YouTube
+              </button>
+              <button
+                type="button"
+                data-sms-demo="Buna ziua, va confirmam programarea la consultatie pentru maine la ora 10:30 la clinica din Cluj. Va multumim!"
+                class="px-3 py-1.5 rounded-lg border border-emerald-800/60 bg-emerald-950/40 hover:bg-emerald-950/70 text-xs font-medium text-emerald-200 cursor-pointer transition-colors"
+              >
+                Exemplu SMS legitim (sigur)
               </button>
             </div>
           </div>
@@ -77,14 +106,14 @@
             <button
               type="submit"
               id="sms-submit-btn"
-              class="h-12 px-6 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-sm font-semibold transition-colors cursor-pointer shadow-lg shadow-blue-950/50"
+              class="h-12 px-6 rounded-xl cms-btn-primary text-white text-sm font-bold cursor-pointer"
             >
               Analizează mesajul acum
             </button>
             <button
               type="button"
               id="sms-clear-btn"
-              class="h-12 px-4 rounded-xl border border-slate-700 bg-slate-900 hover:bg-slate-800 text-slate-300 text-sm font-semibold cursor-pointer"
+              class="h-12 px-4 rounded-xl border border-slate-700 bg-slate-900/90 hover:bg-slate-800 text-slate-300 text-sm font-semibold cursor-pointer"
             >
               Curăță
             </button>
@@ -102,34 +131,34 @@
 
       <!-- Sidebar Tips -->
       <aside class="lg:col-span-5 space-y-5">
-        <div class="rounded-2xl border border-slate-800 bg-[#111827] p-6 space-y-4">
+        <div class="cms-card rounded-2xl p-6 space-y-4">
           <h2 class="text-base font-bold text-white">Ce verifică automat detectorul?</h2>
           <ul class="space-y-3 text-sm text-slate-300">
             <li class="flex items-start gap-2.5">
-              <span class="text-blue-400 font-bold">01.</span>
-              <span><strong>Imitare de brand (typosquatting):</strong> verifică dacă un link pretinde că e FAN Courier, Poșta Română, Sameday, BT, ING, Revolut sau ANAF pe un domeniu fals.</span>
+              <span class="text-cyan-400 font-bold">01.</span>
+              <span><strong>Imitare de brand (typosquatting):</strong> verifică dacă un link pretinde că e FAN Courier, Poșta Română, Sameday, Ghișeul.ro, TPARK, BT, ING, Revolut, ANAF sau DNSC pe un domeniu fals.</span>
             </li>
             <li class="flex items-start gap-2.5">
-              <span class="text-blue-400 font-bold">02.</span>
-              <span><strong>Link-uri scurtate & TLD-uri de risc:</strong> semnalează adrese mascate (<code class="font-mono-num text-slate-200">bit.ly</code>, <code class="font-mono-num text-slate-200">.xyz</code>, <code class="font-mono-num text-slate-200">.top</code>, <code class="font-mono-num text-slate-200">.click</code>) sau IP-uri brute.</span>
+              <span class="text-cyan-400 font-bold">02.</span>
+              <span><strong>Link-uri scurtate & TLD-uri de risc:</strong> semnalează adrese mascate (<code class="font-mono-num text-slate-200">bit.ly</code>, <code class="font-mono-num text-slate-200">.xyz</code>, <code class="font-mono-num text-slate-200">.top</code>, <code class="font-mono-num text-slate-200">.shop</code>) sau IP-uri brute.</span>
             </li>
             <li class="flex items-start gap-2.5">
-              <span class="text-blue-400 font-bold">03.</span>
-              <span><strong>Tipare de inginerie socială:</strong> detectează solicitări de coduri OTP/SMS, aplicații AnyDesk/TeamViewer, urgențe false și metoda „votează copilul”.</span>
+              <span class="text-cyan-400 font-bold">03.</span>
+              <span><strong>Tipare de inginerie socială:</strong> detectează solicitări de coduri OTP/SMS, aplicații AnyDesk/TeamViewer, amenzi/rambursări false și metoda „votează copilul”.</span>
             </li>
             <li class="flex items-start gap-2.5">
-              <span class="text-blue-400 font-bold">04.</span>
+              <span class="text-cyan-400 font-bold">04.</span>
               <span><strong>Verificare live a numerelor din mesaj:</strong> extrage automat orice număr românesc din text și îl verifică în baza comunității CineMaSunat.</span>
             </li>
           </ul>
         </div>
 
-        <div class="rounded-2xl border border-amber-800/60 bg-amber-950/30 p-5 space-y-2">
+        <div class="rounded-2xl border border-amber-500/35 bg-gradient-to-br from-amber-950/45 to-[#0b1222] p-5 space-y-2.5">
           <h3 class="text-sm font-bold text-amber-300">Ai dat deja click sau ai oferit date?</h3>
           <p class="text-xs text-slate-300 leading-relaxed">
             Blochează cardul din aplicația băncii, sună la <strong>DNSC (1911)</strong> și folosește generatorul nostru rapid de sesizări pentru a raporta incidentul.
           </p>
-          <div class="pt-2 flex flex-wrap gap-2">
+          <div class="pt-1 flex flex-wrap gap-2">
             <a href="/raporteaza-frauda" class="px-3.5 py-2 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-bold">
               Generează sesizare &rarr;
             </a>
@@ -142,14 +171,76 @@
     </div>
   </section>
 
+  <!-- Real Romanian DNSC Examples Showcase -->
+  <section class="max-w-6xl mx-auto px-4 sm:px-6 pb-12">
+    <div class="pb-4 border-b border-slate-800/90">
+      <h2 class="font-display text-xl font-bold text-white">Exemple reale de SMS-uri și mesaje țeapă raportate în România</h2>
+      <p class="mt-1 text-xs text-slate-400">Analiză pe baza alertelor publice DNSC și a raportărilor utilizatorilor din România — ca să recunoști instant semnele de alarmă.</p>
+    </div>
+
+    <div class="mt-5 grid grid-cols-1 md:grid-cols-2 gap-4">
+      <article class="cms-card rounded-xl p-5 space-y-3">
+        <div class="flex items-center justify-between gap-2">
+          <span class="px-2.5 py-0.5 rounded text-[11px] font-bold bg-red-950/80 text-red-300 border border-red-800/70">Smishing Curier (DNSC)</span>
+          <span class="text-xs text-slate-400">FANBOX / Poșta / DHL</span>
+        </div>
+        <div class="cms-sms-bubble rounded-xl p-3.5 text-xs text-slate-200 font-mono-num leading-relaxed">
+          „Aveți un colet la numărul dvs. Alegeți un locker FANBOX / Plătiți taxa de 11,50 lei pentru reprogramare.”
+        </div>
+        <p class="text-xs text-slate-400 leading-relaxed">
+          <strong class="text-red-300">De ce e țeapă:</strong> Pagina clonă captează live datele cardului și codul OTP din SMS, permițând atacatorilor să autorizeze plăți mari pe loc.
+        </p>
+      </article>
+
+      <article class="cms-card rounded-xl p-5 space-y-3">
+        <div class="flex items-center justify-between gap-2">
+          <span class="px-2.5 py-0.5 rounded text-[11px] font-bold bg-red-950/80 text-red-300 border border-red-800/70">Smishing Instituții (DNSC)</span>
+          <span class="text-xs text-slate-400">Ghișeul.ro / TPARK / ANAF</span>
+        </div>
+        <div class="cms-sms-bubble rounded-xl p-3.5 text-xs text-slate-200 font-mono-num leading-relaxed">
+          „Ghișeul.ro: Amendă de viteză restantă / ANAF RO: Aveți dreptul la o rambursare de taxe. Introduceți datele cardului în 24h.”
+        </div>
+        <p class="text-xs text-slate-400 leading-relaxed">
+          <strong class="text-red-300">De ce e țeapă:</strong> ANAF și Ghișeul.ro NU cer date de card prin SMS pentru „rambursări” și nu folosesc domenii `.xyz` / `.top` / `.shop`.
+        </p>
+      </article>
+
+      <article class="cms-card rounded-xl p-5 space-y-3">
+        <div class="flex items-center justify-between gap-2">
+          <span class="px-2.5 py-0.5 rounded text-[11px] font-bold bg-red-950/80 text-red-300 border border-red-800/70">Preluare WhatsApp (DNSC)</span>
+          <span class="text-xs text-slate-400">Metoda „Votează”</span>
+        </div>
+        <div class="cms-sms-bubble rounded-xl p-3.5 text-xs text-slate-200 font-mono-num leading-relaxed">
+          „Bună! Vă rog să o votați pe Adeline în acest sondaj, are nevoie de o bursă!” → (ulterior): „Poți să-mi împrumuți 1.800 lei pe Revolut până mâine?”
+        </div>
+        <p class="text-xs text-slate-400 leading-relaxed">
+          <strong class="text-red-300">De ce e țeapă:</strong> Site-ul fals îți cere codul de conectare dispozitiv WhatsApp, preia contul și cere bani împrumut tuturor prietenilor din agendă.
+        </p>
+      </article>
+
+      <article class="cms-card rounded-xl p-5 space-y-3">
+        <div class="flex items-center justify-between gap-2">
+          <span class="px-2.5 py-0.5 rounded text-[11px] font-bold bg-amber-950/80 text-amber-300 border border-amber-800/70">Task Scam WhatsApp</span>
+          <span class="text-xs text-slate-400">Prefixe +62 / +44 / +31</span>
+        </div>
+        <div class="cms-sms-bubble cms-sms-bubble-warn rounded-xl p-3.5 text-xs text-slate-200 font-mono-num leading-relaxed">
+          „Oferim 300–800 RON/zi lucrând de acasă: apreciază clipuri YouTube/TikTok și primești plata pe loc via Telegram.”
+        </div>
+        <p class="text-xs text-slate-400 leading-relaxed">
+          <strong class="text-amber-300">De ce e țeapă:</strong> La început plătesc sume mici ca momeală, apoi cer „depozite” din banii tăi pentru sarcini VIP pe care nu îi mai recuperezi.
+        </p>
+      </article>
+    </div>
+  </section>
+
   <!-- FAQ -->
   <% if (faqs && faqs.length > 0) { %>
-  <section class="bg-[#0d1321] border-t border-slate-800/90">
+  <section class="bg-[#090f1e]/90 border-t border-slate-800/90">
     <div class="max-w-6xl mx-auto px-4 sm:px-6 py-12">
       <h2 class="font-display text-xl font-bold text-white">Întrebări frecvente</h2>
       <div class="mt-6 grid grid-cols-1 md:grid-cols-3 gap-4">
         <% faqs.forEach(function (item) { %>
-        <div class="rounded-xl border border-slate-800 bg-[#111827] p-5">
+        <div class="cms-card rounded-xl p-5">
           <h3 class="text-sm font-bold text-white"><%= item.question %></h3>
           <p class="mt-2 text-sm text-slate-400 leading-relaxed"><%= item.answer %></p>
         </div>

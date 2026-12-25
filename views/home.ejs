@@ -3,14 +3,17 @@
 
 <main class="flex-1">
   <!-- Hero & Primary Search Bar -->
-  <section id="cauta-numar" class="bg-gradient-to-b from-[#111827] via-[#0d1321] to-[#090d16] border-b border-slate-800/90">
+  <section id="cauta-numar" class="cms-hero border-b border-slate-800/90">
     <div class="max-w-6xl mx-auto px-4 sm:px-6 py-12 sm:py-16">
       <div class="max-w-3xl">
-        <p class="text-sm font-semibold text-blue-400">Director telefonic anti-spam · România</p>
-        <h1 class="mt-2 font-display text-3xl sm:text-5xl font-extrabold tracking-tight text-white text-balance">
+        <span class="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-semibold bg-blue-500/15 text-cyan-300 border border-blue-500/30">
+          <span class="w-1.5 h-1.5 rounded-full bg-cyan-400 animate-pulse" aria-hidden="true"></span>
+          Director telefonic anti-spam · România
+        </span>
+        <h1 class="mt-3 font-display text-3xl sm:text-5xl font-extrabold tracking-tight cms-title-gradient text-balance">
           Cine m-a sunat? Verifică rapid orice număr necunoscut.
         </h1>
-        <p class="mt-4 text-base sm:text-lg text-slate-400 leading-relaxed max-w-2xl">
+        <p class="mt-4 text-base sm:text-lg text-slate-300 leading-relaxed max-w-2xl">
           Introdu numărul de telefon primit din România (mobil, fix, VoIP sau TelVerde) pentru a vedea rețeaua, județul, scorul de risc și experiențele altor utilizatori.
         </p>
 
@@ -18,7 +21,7 @@
           <label for="phone-search" class="sr-only">Număr de telefon din România</label>
           <div class="flex flex-col sm:flex-row gap-3">
             <div class="relative flex-1">
-              <div class="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-4 text-slate-500">
+              <div class="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-4 text-slate-400">
                 <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
                   <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35M10.5 18a7.5 7.5 0 1 1 0-15 7.5 7.5 0 0 1 0 15Z" />
                 </svg>
@@ -30,13 +33,13 @@
                 inputmode="tel"
                 autocomplete="tel"
                 required
-                placeholder="Ex: 0722 000 102, +40 31 229 0100 sau 0264-000-104"
-                class="w-full h-14 pl-12 pr-4 rounded-xl border border-slate-700 bg-[#090d16] text-white font-mono-num text-base sm:text-lg placeholder:font-sans placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                placeholder="Ex: 0374 875 023, +40 31 005 8888 sau 0722..."
+                class="w-full h-14 pl-12 pr-4 rounded-xl border border-slate-700/90 bg-[#060913]/90 text-white font-mono-num text-base sm:text-lg placeholder:font-sans placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-cyan-500 focus:border-cyan-500 shadow-inner"
               />
             </div>
             <button
               type="submit"
-              class="h-14 px-7 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-semibold text-base transition-colors whitespace-nowrap shrink-0 cursor-pointer shadow-lg shadow-blue-950/50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-500"
+              class="h-14 px-7 rounded-xl cms-btn-primary text-white font-bold text-base whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-500"
             >
               Verifică numărul
             </button>
@@ -264,40 +267,40 @@
     </div>
 
     <div class="mt-5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-      <a href="/blocheaza-spam" class="group rounded-xl border border-slate-800 bg-[#111827] p-5 hover:border-blue-500/60 hover:bg-slate-800/50 transition-colors">
-        <span class="inline-flex px-2 py-0.5 rounded text-[11px] font-bold bg-emerald-950/70 text-emerald-300 border border-emerald-800/70">Android & iPhone</span>
-        <h3 class="mt-2.5 text-base font-bold text-white group-hover:text-blue-300 transition-colors">Listă blocare Spam (.vcf)</h3>
+      <a href="/blocheaza-spam" class="group cms-card cms-card-hover rounded-xl p-5">
+        <span class="inline-flex px-2.5 py-0.5 rounded-md text-[11px] font-bold bg-emerald-950/80 text-emerald-300 border border-emerald-700/70">Android & iPhone</span>
+        <h3 class="mt-2.5 text-base font-bold text-white group-hover:text-emerald-300 transition-colors">Listă blocare Spam (.vcf)</h3>
         <p class="mt-1.5 text-xs text-slate-400 leading-relaxed">Blochează cele mai periculoase numere de țeapă din România în 10 secunde, fără aplicații care îți accesează agenda.</p>
       </a>
 
-      <a href="/verifica-sms" class="group rounded-xl border border-slate-800 bg-[#111827] p-5 hover:border-blue-500/60 hover:bg-slate-800/50 transition-colors">
-        <span class="inline-flex px-2 py-0.5 rounded text-[11px] font-bold bg-blue-950/70 text-blue-300 border border-blue-800/70">Detector Phishing</span>
-        <h3 class="mt-2.5 text-base font-bold text-white group-hover:text-blue-300 transition-colors">Verificator SMS & Link-uri Țeapă</h3>
-        <p class="mt-1.5 text-xs text-slate-400 leading-relaxed">Lipește un SMS suspect (fals curier, falsă bancă, „votează copilul”) și afli instant scorul de risc, fără stocare.</p>
+      <a href="/verifica-sms" class="group cms-card cms-card-hover rounded-xl p-5">
+        <span class="inline-flex px-2.5 py-0.5 rounded-md text-[11px] font-bold bg-cyan-950/80 text-cyan-300 border border-cyan-700/70">Detector Phishing</span>
+        <h3 class="mt-2.5 text-base font-bold text-white group-hover:text-cyan-300 transition-colors">Verificator SMS & Link-uri Țeapă</h3>
+        <p class="mt-1.5 text-xs text-slate-400 leading-relaxed">Lipește un SMS suspect (FANBOX, Ghișeul.ro, ANAF, „votează copilul”) și afli instant scorul de risc, fără stocare.</p>
       </a>
 
-      <a href="/prefixe-internationale" class="group rounded-xl border border-slate-800 bg-[#111827] p-5 hover:border-blue-500/60 hover:bg-slate-800/50 transition-colors">
-        <span class="inline-flex px-2 py-0.5 rounded text-[11px] font-bold bg-amber-950/70 text-amber-300 border border-amber-800/70">Risc Wangiri</span>
-        <h3 class="mt-2.5 text-base font-bold text-white group-hover:text-blue-300 transition-colors">Prefixe Internaționale (+44, +31...)</h3>
-        <p class="mt-1.5 text-xs text-slate-400 leading-relaxed">Află imediat ce țară te-a sunat din străinătate și dacă prefixul este asociat cu apeluri ping call sau scam.</p>
+      <a href="/prefixe-internationale" class="group cms-card cms-card-hover rounded-xl p-5">
+        <span class="inline-flex px-2.5 py-0.5 rounded-md text-[11px] font-bold bg-amber-950/80 text-amber-300 border border-amber-700/70">Risc Wangiri</span>
+        <h3 class="mt-2.5 text-base font-bold text-white group-hover:text-amber-300 transition-colors">Prefixe Internaționale (+44, +31...)</h3>
+        <p class="mt-1.5 text-xs text-slate-400 leading-relaxed">Află imediat ce țară te-a sunat din străinătate (+44, +31, +62, +216) și dacă prefixul este asociat cu spam sau Wangiri.</p>
       </a>
 
-      <a href="/numere-oficiale" class="group rounded-xl border border-slate-800 bg-[#111827] p-5 hover:border-blue-500/60 hover:bg-slate-800/50 transition-colors">
-        <span class="inline-flex px-2 py-0.5 rounded text-[11px] font-bold bg-slate-800 text-slate-300 border border-slate-700">Director Verificat</span>
+      <a href="/numere-oficiale" class="group cms-card cms-card-hover rounded-xl p-5">
+        <span class="inline-flex px-2.5 py-0.5 rounded-md text-[11px] font-bold bg-blue-950/80 text-blue-300 border border-blue-700/70">30 Numere Verificate</span>
         <h3 class="mt-2.5 text-base font-bold text-white group-hover:text-blue-300 transition-colors">Numere Oficiale România</h3>
-        <p class="mt-1.5 text-xs text-slate-400 leading-relaxed">Contactele reale pentru bănci (BT, BCR, ING, Salt), curieri (FAN, Sameday), telecom, energie și DNSC (1911).</p>
+        <p class="mt-1.5 text-xs text-slate-400 leading-relaxed">Contactele reale pentru bănci (BT, BCR, BRD, ING, UniCredit, Salt), curieri, telecom, sănătate, Distrigaz și DNSC (1911).</p>
       </a>
 
-      <a href="/alerte-tepe" class="group rounded-xl border border-slate-800 bg-[#111827] p-5 hover:border-blue-500/60 hover:bg-slate-800/50 transition-colors">
-        <span class="inline-flex px-2 py-0.5 rounded text-[11px] font-bold bg-red-950/70 text-red-300 border border-red-800/70">Alerte Live</span>
-        <h3 class="mt-2.5 text-base font-bold text-white group-hover:text-blue-300 transition-colors">Țepe Telefonice Active România</h3>
-        <p class="mt-1.5 text-xs text-slate-400 leading-relaxed">Scenariile actuale (Polițistul, fals ANAF, fals BT Pay, curier fals) conectate cu numerele raportate din comunitate.</p>
+      <a href="/alerte-tepe" class="group cms-card cms-card-hover rounded-xl p-5">
+        <span class="inline-flex px-2.5 py-0.5 rounded-md text-[11px] font-bold bg-red-950/80 text-red-300 border border-red-700/70">Alerte Live DNSC</span>
+        <h3 class="mt-2.5 text-base font-bold text-white group-hover:text-red-300 transition-colors">Țepe Telefonice Active România</h3>
+        <p class="mt-1.5 text-xs text-slate-400 leading-relaxed">Scenariile reale (Dublu Apel DNSC, Polițistul, fals ANAF, fals BT Pay, curier fals) conectate cu numerele raportate.</p>
       </a>
 
-      <a href="/raporteaza-frauda" class="group rounded-xl border border-slate-800 bg-[#111827] p-5 hover:border-blue-500/60 hover:bg-slate-800/50 transition-colors">
-        <span class="inline-flex px-2 py-0.5 rounded text-[11px] font-bold bg-purple-950/70 text-purple-300 border border-purple-800/70">DNSC · Poliție · GDPR</span>
-        <h3 class="mt-2.5 text-base font-bold text-white group-hover:text-blue-300 transition-colors">Generator Sesizare Fraudă</h3>
-        <p class="mt-1.5 text-xs text-slate-400 leading-relaxed">Creează în 30 de secunde (local în browser) modelul de sesizare pentru DNSC 1911, Poliție sau ANSPDCP.</p>
+      <a href="/raporteaza-frauda" class="group cms-card cms-card-hover rounded-xl p-5">
+        <span class="inline-flex px-2.5 py-0.5 rounded-md text-[11px] font-bold bg-purple-950/80 text-purple-300 border border-purple-700/70">DNSC · Poliție · GDPR</span>
+        <h3 class="mt-2.5 text-base font-bold text-white group-hover:text-purple-300 transition-colors">Generator Sesizare Fraudă</h3>
+        <p class="mt-1.5 text-xs text-slate-400 leading-relaxed">Creează în 30 de secunde (local în browser) modelul de sesizare pentru DNSC 1911, Poliție sau ANSPDCP, cu exemple reale.</p>
       </a>
     </div>
   </section>

@@ -17,7 +17,7 @@
 %>
 
 <main class="flex-1">
-  <section class="bg-gradient-to-b from-[#111827] via-[#0d1321] to-[#090d16] border-b border-slate-800/90">
+  <section class="cms-hero border-b border-slate-800/90">
     <div class="max-w-5xl mx-auto px-4 sm:px-6 py-10 sm:py-14">
       <nav aria-label="Breadcrumb" class="text-xs text-slate-400 flex flex-wrap items-center gap-2">
         <a href="/" class="hover:text-blue-400">Acasă</a>
@@ -41,15 +41,15 @@
       </p>
 
       <div class="mt-8 grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <div class="rounded-xl border border-slate-800 bg-[#111827] p-4">
+        <div class="cms-card rounded-xl p-4">
           <p class="text-xs text-slate-400">Regiune</p>
           <p class="mt-1 text-sm font-bold text-white"><%= entry.region %></p>
         </div>
-        <div class="rounded-xl border border-slate-800 bg-[#111827] p-4">
+        <div class="cms-card rounded-xl p-4">
           <p class="text-xs text-slate-400">Fus orar</p>
           <p class="mt-1 text-sm font-bold text-white font-mono-num"><%= entry.utcOffset %></p>
         </div>
-        <div class="rounded-xl border border-slate-800 bg-[#111827] p-4">
+        <div class="cms-card rounded-xl p-4">
           <p class="text-xs text-slate-400">Exemple de format</p>
           <p class="mt-1 text-sm font-bold text-white font-mono-num"><%= entry.commonExamples %></p>
         </div>
@@ -58,7 +58,7 @@
   </section>
 
   <section class="max-w-5xl mx-auto px-4 sm:px-6 py-10 space-y-8">
-    <div class="rounded-2xl border border-slate-800 bg-[#111827] p-6 space-y-3">
+    <div class="cms-card rounded-2xl p-6 space-y-3">
       <h2 class="font-display text-lg font-bold text-white">Recomandări de siguranță pentru apelurile cu <%= entry.displayCode %></h2>
       <ul class="space-y-2.5 text-sm text-slate-300 leading-relaxed list-disc list-inside">
         <li>Nu suna înapoi un apel pierdut foarte scurt (1–2 secunde) dacă nu aștepți un apel din <strong><%= entry.countryRo %></strong>.</li>

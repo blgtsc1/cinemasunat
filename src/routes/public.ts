@@ -946,7 +946,7 @@ publicRouter.get('/blocheaza-spam', publicPageRateLimiter, async (req: Request, 
 
     res.render('block-spam', {
       seo,
-      activeNav: 'utilitare',
+      activeNav: 'block-spam',
       allCount: allDangerous.length,
       scamCount: onlyScam.length,
       previewItems: allDangerous.slice(0, 20).map((item) => ({
@@ -1056,7 +1056,7 @@ publicRouter.get('/verifica-sms', publicPageRateLimiter, (req: Request, res: Res
 
   res.render('verify-sms', {
     seo,
-    activeNav: 'utilitare',
+    activeNav: 'verify-sms',
     faqs,
   });
 });
@@ -1096,7 +1096,7 @@ publicRouter.get('/prefixe-internationale', publicPageRateLimiter, (req: Request
 
   res.render('international-prefixes', {
     seo,
-    activeNav: 'utilitare',
+    activeNav: 'intl-prefixes',
     rawQuery,
     lookup,
     prefixes: INTERNATIONAL_PREFIXES,
@@ -1160,7 +1160,7 @@ publicRouter.get('/prefix-tara/:code', publicPageRateLimiter, (req: Request, res
 
   res.render('international-prefix-detail', {
     seo,
-    activeNav: 'utilitare',
+    activeNav: 'intl-prefixes',
     entry,
     related,
     faqs,
@@ -1184,7 +1184,7 @@ publicRouter.get('/numere-oficiale', publicPageRateLimiter, (req: Request, res: 
 
   res.render('official-numbers', {
     seo,
-    activeNav: 'utilitare',
+    activeNav: 'official-numbers',
     categories: OFFICIAL_CATEGORIES,
     entries: OFFICIAL_NUMBERS,
   });
@@ -1227,7 +1227,7 @@ publicRouter.get('/raporteaza-frauda', publicPageRateLimiter, (req: Request, res
 
   res.render('report-fraud', {
     seo,
-    activeNav: 'utilitare',
+    activeNav: 'report-fraud',
     prefillPhone,
     faqs,
   });
@@ -1281,7 +1281,7 @@ publicRouter.get('/alerte-tepe', publicPageRateLimiter, async (req: Request, res
 
     res.render('scam-alerts', {
       seo,
-      activeNav: 'utilitare',
+      activeNav: 'scam-alerts',
       scenarios: enrichedScenarios,
     });
   } catch (error) {

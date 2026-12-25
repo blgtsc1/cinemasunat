@@ -91,6 +91,9 @@ const OFFICIAL_BRAND_DOMAINS: Array<{ brand: string; tokens: string[]; legitDoma
   { brand: 'CEC Bank', tokens: ['cecbank', 'cec-bank'], legitDomains: ['cec.ro'] },
   { brand: 'Revolut', tokens: ['revolut'], legitDomains: ['revolut.com'] },
   { brand: 'ANAF', tokens: ['anaf'], legitDomains: ['anaf.ro'] },
+  { brand: 'Ghișeul.ro', tokens: ['ghiseul'], legitDomains: ['ghiseul.ro'] },
+  { brand: 'TPARK', tokens: ['tpark'], legitDomains: ['tpark.io', 'tpark.ro'] },
+  { brand: 'DNSC', tokens: ['dnsc', 'pnrisc'], legitDomains: ['dnsc.ro'] },
   { brand: 'OLX', tokens: ['olx'], legitDomains: ['olx.ro'] },
   { brand: 'eMAG', tokens: ['emag'], legitDomains: ['emag.ro'] },
   { brand: 'Orange', tokens: ['orange'], legitDomains: ['orange.ro'] },
@@ -308,12 +311,12 @@ export function analyzeSuspiciousMessage(rawText: string): SmsAnalysisResult {
     },
     {
       test: () =>
-        /(anaf|politia|antifrauda|procura|dosar penal|citatie|bnr|banca nationala|europol|interpol)/.test(plain) &&
-        /(urgent|amenda|poprire|credit|cont|plata|ancheta|verific|date)/.test(plain),
+        /(anaf|ghiseul|tpark|politia|antifrauda|procura|dosar penal|citatie|bnr|banca nationala|europol|interpol|dnsc)/.test(plain) &&
+        /(urgent|amenda|parcare|viteza|rambursare|taxe|impozit|poprire|credit|cont|plata|ancheta|verific|date|legitimatie|semnatura)/.test(plain),
       severity: 'critic',
-      title: 'Imitare instituție publică (ANAF / Poliție / BNR)',
+      title: 'Imitare instituție publică (ANAF / Ghișeul / Poliție / DNSC)',
       detail:
-        'Instituțiile statului nu solicită plăți urgente prin SMS/WhatsApp, transferuri în „conturi sigure” sau date bancare prin telefon.',
+        'Instituțiile statului nu cer plăți de amenzi/parcări prin link-uri SMS dubioase, nu virează „rambursări pe card” și nu cer date bancare ori poze CI prin telefon.',
       points: 45,
     },
     {

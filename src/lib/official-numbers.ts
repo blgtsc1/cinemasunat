@@ -3,7 +3,8 @@ export type OfficialCategory =
   | 'Bănci'
   | 'Curieri'
   | 'Telecom'
-  | 'Energie & Gaze';
+  | 'Energie & Gaze'
+  | 'Sănătate & Transport';
 
 export interface OfficialNumberEntry {
   name: string;
@@ -22,6 +23,7 @@ export const OFFICIAL_CATEGORIES: OfficialCategory[] = [
   'Curieri',
   'Telecom',
   'Energie & Gaze',
+  'Sănătate & Transport',
 ];
 
 export const OFFICIAL_NUMBERS: OfficialNumberEntry[] = [
@@ -61,6 +63,15 @@ export const OFFICIAL_NUMBERS: OfficialNumberEntry[] = [
     hours: 'L–J 08:30–16:30, V 08:30–14:00',
     description: 'Centrul de asistență telefonică al Agenției Naționale de Administrare Fiscală.',
     antiSpoofTip: 'ANAF nu solicită date de card, coduri OTP sau instalarea de aplicații (AnyDesk) prin telefon ori SMS.',
+  },
+  {
+    name: 'Poliția de Frontieră Română – Dispecerat Informare',
+    category: 'Urgențe & Instituții',
+    displayPhone: '021 9590',
+    canonicalPhone: '0219590',
+    hours: '24/7 (Non-Stop)',
+    description: 'Număr unic oficial de informare și sesizări privind trecerea frontierei și timpii de așteptare în vamă.',
+    antiSpoofTip: 'Apelabil din orice rețea națională sau din străinătate; nu solicită plăți sau date de card.',
   },
   {
     name: 'Telefonul Copilului (Linie Europeană Gratuită)',
@@ -121,6 +132,26 @@ export const OFFICIAL_NUMBERS: OfficialNumberEntry[] = [
     hours: '24/7 (TelVerde gratuit)',
     description: 'Informații conturi, carduri și asistență clienți CEC Bank.',
     antiSpoofTip: 'Nu comunica niciodată codul CVV sau codul 3D Secure primit prin SMS.',
+  },
+  {
+    name: 'BRD – MyBRD Contact',
+    category: 'Bănci',
+    displayPhone: '021 302 6161',
+    canonicalPhone: '0213026161',
+    shortCode: '*22622 (*BANCA)',
+    hours: '24/7 (urgențe carduri)',
+    description: 'Relații clienți BRD Groupe Société Générale, asistență YOU BRD și blocare carduri.',
+    antiSpoofTip: 'Există și TelVerde 0800 803 803. Nu comunica niciodată codurile OTP sau datele de pe card prin telefon.',
+  },
+  {
+    name: 'UniCredit Bank România – Info Center',
+    category: 'Bănci',
+    displayPhone: '021 200 2020',
+    canonicalPhone: '0212002020',
+    shortCode: '*2020',
+    hours: '24/7',
+    description: 'Call Center oficial UniCredit Bank pentru informații conturi, Mobile Banking și blocare carduri.',
+    antiSpoofTip: 'Banca nu îți va cere niciodată să transferi banii într-un „cont de siguranță” sau să instalezi AnyDesk.',
   },
   {
     name: 'Salt Bank – Care Center',
@@ -247,5 +278,45 @@ export const OFFICIAL_NUMBERS: OfficialNumberEntry[] = [
     hours: 'L–V 08:00–20:00 (Gratuit)',
     description: 'Informații clienți, index și facturare Electrica Furnizare.',
     antiSpoofTip: 'Facturile oficiale se verifică exclusiv în contul MyElectrica, nu din link-uri suspecte.',
+  },
+  {
+    name: 'Distrigaz Sud Rețele – Urgențe Gaze (Non-Stop)',
+    category: 'Energie & Gaze',
+    displayPhone: '021 9281',
+    canonicalPhone: '0219281',
+    shortCode: '0800 877 778 (Gratuit)',
+    hours: '24/7 (Non-Stop)',
+    description: 'Dispecerat oficial de urgență pentru sesizarea scurgerilor de gaze naturale și avarii rețea.',
+    antiSpoofTip: 'Pentru informații comerciale Distrigaz Sud există numărul 021 9376 (L–V 08:30–20:00).',
+  },
+
+  // Sănătate & Transport
+  {
+    name: 'Regina Maria – Rețeaua Privată de Sănătate',
+    category: 'Sănătate & Transport',
+    displayPhone: '021 9268',
+    canonicalPhone: '0219268',
+    hours: 'L–V 07:30–21:00, S 08:00–16:00',
+    description: 'Contact Center oficial pentru programări clinici, analize medicale și abonamente Regina Maria.',
+    antiSpoofTip: 'Plățile și programările se gestionează în aplicația oficială Contul Meu, nu prin link-uri SMS dubioase.',
+  },
+  {
+    name: 'MedLife – Call Center Programări',
+    category: 'Sănătate & Transport',
+    displayPhone: '021 9646',
+    canonicalPhone: '0219646',
+    hours: 'L–V 07:30–21:00, S 08:00–16:00',
+    description: 'Număr unic național de programări pentru clinicile și spitalele MedLife (din străinătate: 021 408 4000).',
+    antiSpoofTip: 'Confirmările legitime de programare nu solicită coduri bancare sau date de card prin SMS.',
+  },
+  {
+    name: 'CFR Călători – Informații Mersul Trenurilor',
+    category: 'Sănătate & Transport',
+    displayPhone: '021 9521',
+    canonicalPhone: '0219521',
+    shortCode: '0800 884 444 (TelVerde)',
+    hours: 'Zilnic 08:00–20:00',
+    description: 'Informații oficiale despre traficul feroviar, mersul trenurilor interne și relații cu publicul CFR Călători.',
+    antiSpoofTip: 'Biletele online se cumpără exclusiv de pe site-ul sau aplicația oficială CFR Călători.',
   },
 ];
