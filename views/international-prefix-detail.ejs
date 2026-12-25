@@ -1,0 +1,104 @@
+<%- include('partials/head') %>
+<%- include('partials/header') %>
+
+<%
+  const riskBadge =
+    entry.wangiriRisk === 'ridicat'
+      ? 'bg-red-950/70 text-red-300 border border-red-800/70'
+      : entry.wangiriRisk === 'mediu'
+        ? 'bg-amber-950/70 text-amber-300 border border-amber-800/70'
+        : 'bg-emerald-950/70 text-emerald-300 border border-emerald-800/70';
+  const riskText =
+    entry.wangiriRisk === 'ridicat'
+      ? 'Risc ridicat (Spam / Wangiri / WhatsApp scam)'
+      : entry.wangiriRisk === 'mediu'
+        ? 'Risc mediu (Verifică identitatea apelantului)'
+        : 'Risc scăzut';
+%>
+
+<main class="flex-1">
+  <section class="bg-gradient-to-b from-[#111827] via-[#0d1321] to-[#090d16] border-b border-slate-800/90">
+    <div class="max-w-5xl mx-auto px-4 sm:px-6 py-10 sm:py-14">
+      <nav aria-label="Breadcrumb" class="text-xs text-slate-400 flex flex-wrap items-center gap-2">
+        <a href="/" class="hover:text-blue-400">Acasă</a>
+        <span aria-hidden="true">/</span>
+        <a href="/prefixe-internationale" class="hover:text-blue-400">Prefixe internaționale</a>
+        <span aria-hidden="true">/</span>
+        <span class="text-slate-200"><%= entry.displayCode %> <%= entry.countryRo %></span>
+      </nav>
+
+      <div class="mt-4 flex flex-wrap items-center gap-3">
+        <span class="px-3 py-1 rounded-lg text-xs font-bold <%= riskBadge %>"><%= riskText %></span>
+        <span class="text-xs text-slate-400 font-mono-num">Format alternativ: 00<%= entry.code %></span>
+      </div>
+
+      <h1 class="mt-3 font-display text-3xl sm:text-4xl font-extrabold tracking-tight text-white">
+        Prefixul <span class="font-mono-num text-blue-400"><%= entry.displayCode %></span> — <%= entry.countryRo %>
+      </h1>
+
+      <p class="mt-4 text-base text-slate-300 leading-relaxed max-w-3xl">
+        <%= entry.note %>
+      </p>
+
+      <div class="mt-8 grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <div class="rounded-xl border border-slate-800 bg-[#111827] p-4">
+          <p class="text-xs text-slate-400">Regiune</p>
+          <p class="mt-1 text-sm font-bold text-white"><%= entry.region %></p>
+        </div>
+        <div class="rounded-xl border border-slate-800 bg-[#111827] p-4">
+          <p class="text-xs text-slate-400">Fus orar</p>
+          <p class="mt-1 text-sm font-bold text-white font-mono-num"><%= entry.utcOffset %></p>
+        </div>
+        <div class="rounded-xl border border-slate-800 bg-[#111827] p-4">
+          <p class="text-xs text-slate-400">Exemple de format</p>
+          <p class="mt-1 text-sm font-bold text-white font-mono-num"><%= entry.commonExamples %></p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="max-w-5xl mx-auto px-4 sm:px-6 py-10 space-y-8">
+    <div class="rounded-2xl border border-slate-800 bg-[#111827] p-6 space-y-3">
+      <h2 class="font-display text-lg font-bold text-white">Recomandări de siguranță pentru apelurile cu <%= entry.displayCode %></h2>
+      <ul class="space-y-2.5 text-sm text-slate-300 leading-relaxed list-disc list-inside">
+        <li>Nu suna înapoi un apel pierdut foarte scurt (1–2 secunde) dacă nu aștepți un apel din <strong><%= entry.countryRo %></strong>.</li>
+        <li>Nu divulga coduri SMS, date bancare, date de card sau parole dacă primești un mesaj sau apel nesolicitat.</li>
+        <li>Dacă ai primit un mesaj suspect pe SMS sau WhatsApp de pe acest prefix, testează-l gratuit în <a href="/verifica-sms" class="text-blue-400 hover:underline font-semibold">Verificatorul de SMS & Link-uri</a>.</li>
+        <li>Poți bloca rapid numărul din setările telefonului sau poți descărca <a href="/blocheaza-spam" class="text-blue-400 hover:underline font-semibold">Lista de blocare Spam (.vcf)</a> pentru România.</li>
+      </ul>
+    </div>
+
+    <% if (faqs && faqs.length > 0) { %>
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+      <% faqs.forEach(function (item) { %>
+      <div class="rounded-xl border border-slate-800 bg-[#111827] p-5">
+        <h3 class="text-sm font-bold text-white"><%= item.question %></h3>
+        <p class="mt-2 text-sm text-slate-400 leading-relaxed"><%= item.answer %></p>
+      </div>
+      <% }) %>
+    </div>
+    <% } %>
+
+    <% if (related && related.length > 0) { %>
+    <div>
+      <h2 class="font-display text-lg font-bold text-white">Alte prefixe din <%= entry.region %></h2>
+      <div class="mt-4 grid grid-cols-2 sm:grid-cols-3 gap-3">
+        <% related.forEach(function (r) { %>
+        <a href="/prefix-tara/<%= r.code %>" class="rounded-xl border border-slate-800 bg-[#111827] p-4 hover:border-blue-500/60 transition-colors">
+          <p class="font-mono-num text-sm font-bold text-blue-400"><%= r.displayCode %></p>
+          <p class="mt-0.5 text-sm font-semibold text-white"><%= r.countryRo %></p>
+        </a>
+        <% }) %>
+      </div>
+    </div>
+    <% } %>
+
+    <div class="pt-2">
+      <a href="/prefixe-internationale" class="text-sm font-semibold text-blue-400 hover:text-blue-300 hover:underline">
+        &larr; Înapoi la toate prefixele internaționale
+      </a>
+    </div>
+  </section>
+</main>
+
+<%- include('partials/footer') %>

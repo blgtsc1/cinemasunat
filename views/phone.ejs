@@ -44,6 +44,27 @@
           <% if (phone.portabilityNote) { %>
           <p class="mt-1 text-xs text-slate-500"><%= phone.portabilityNote %></p>
           <% } %>
+
+          <div class="mt-4 flex flex-wrap items-center gap-2 text-xs">
+            <a
+              href="/blocheaza-spam"
+              class="inline-flex items-center px-3 py-1.5 rounded-lg border border-slate-700 bg-slate-900/80 hover:border-blue-500/60 text-slate-200 font-semibold transition-colors"
+            >
+              Blochează spam (.vcf)
+            </a>
+            <a
+              href="/raporteaza-frauda?numar=<%= encodeURIComponent(phone.display) %>"
+              class="inline-flex items-center px-3 py-1.5 rounded-lg border border-slate-700 bg-slate-900/80 hover:border-red-500/60 text-slate-200 font-semibold transition-colors"
+            >
+              Generează sesizare DNSC / GDPR
+            </a>
+            <a
+              href="/verifica-sms"
+              class="inline-flex items-center px-3 py-1.5 rounded-lg border border-slate-700 bg-slate-900/80 hover:border-blue-500/60 text-slate-300 font-medium transition-colors"
+            >
+              Ai primit și un SMS/link? Verifică-l &rarr;
+            </a>
+          </div>
         </div>
 
         <!-- Risk Score Panel -->

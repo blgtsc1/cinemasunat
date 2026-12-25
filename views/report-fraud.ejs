@@ -1,0 +1,195 @@
+<%- include('partials/head') %>
+<%- include('partials/header') %>
+
+<main class="flex-1">
+  <section class="bg-gradient-to-b from-[#111827] via-[#0d1321] to-[#090d16] border-b border-slate-800/90">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 py-10 sm:py-14">
+      <nav aria-label="Breadcrumb" class="text-xs text-slate-400 flex items-center gap-2">
+        <a href="/" class="hover:text-blue-400">Acasă</a>
+        <span aria-hidden="true">/</span>
+        <span class="text-slate-200">Raportează fraudă (Generator sesizare)</span>
+      </nav>
+
+      <div class="mt-4 max-w-3xl">
+        <span class="inline-flex items-center px-2.5 py-1 rounded-md text-xs font-semibold bg-emerald-950/70 text-emerald-300 border border-emerald-800/70">
+          Generat 100% local în browser · Nu stocăm datele tale
+        </span>
+        <h1 class="mt-3 font-display text-3xl sm:text-4xl font-extrabold tracking-tight text-white text-balance">
+          Generator rapid de sesizare: DNSC (1911), Poliție, ANSPDCP (GDPR) & Operator
+        </h1>
+        <p class="mt-3 text-base text-slate-400 leading-relaxed">
+          Ai fost ținta unei tentative de țeapă telefonică, phishing prin SMS sau apeluri comerciale agresive fără acordul tău? Completează detaliile de mai jos pentru a genera instant un text clar și complet de sesizare, gata de copiat sau descărcat.
+        </p>
+      </div>
+    </div>
+  </section>
+
+  <!-- Emergency 5-Minute Checklist -->
+  <section class="max-w-6xl mx-auto px-4 sm:px-6 pt-8">
+    <div class="rounded-2xl border border-red-800/60 bg-red-950/30 p-6">
+      <h2 class="text-sm font-bold text-red-300 uppercase tracking-wider">Checklist de urgență (primele 5 minute dacă ai oferit date)</h2>
+      <div class="mt-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 text-xs text-slate-200">
+        <div class="rounded-xl bg-[#090d16]/70 border border-red-900/50 p-4">
+          <p class="font-bold text-white">1. Blochează cardul / contul</p>
+          <p class="mt-1 text-slate-300 leading-relaxed">Îngheață imediat cardul din aplicația băncii și sună pe numărul oficial de pe spatele cardului.</p>
+        </div>
+        <div class="rounded-xl bg-[#090d16]/70 border border-red-900/50 p-4">
+          <p class="font-bold text-white">2. Sună la DNSC – 1911</p>
+          <p class="mt-1 text-slate-300 leading-relaxed">Apelează linia națională <strong>1911</strong> pentru raportarea incidentelor cibernetice și a tentativelor de phishing.</p>
+        </div>
+        <div class="rounded-xl bg-[#090d16]/70 border border-red-900/50 p-4">
+          <p class="font-bold text-white">3. Păstrează toate dovezile</p>
+          <p class="mt-1 text-slate-300 leading-relaxed">Fă capturi de ecran cu numărul apelant, data/ora apelului, SMS-ul, link-ul sau conversația WhatsApp.</p>
+        </div>
+        <div class="rounded-xl bg-[#090d16]/70 border border-red-900/50 p-4">
+          <p class="font-bold text-white">4. Avertizează comunitatea</p>
+          <p class="mt-1 text-slate-300 leading-relaxed">Caută numărul pe CineMaSunat și lasă o raportare anonimă pentru a opri și alte victime.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Wizard Form + Live Generated Output -->
+  <section class="max-w-6xl mx-auto px-4 sm:px-6 py-10">
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+      <form id="fraud-report-form" class="lg:col-span-6 rounded-2xl border border-slate-800 bg-[#111827] p-6 space-y-4">
+        <h2 class="text-base font-bold text-white">Date pentru generarea sesizării</h2>
+
+        <div>
+          <label for="fr-authority" class="block text-xs font-semibold text-slate-300">Către ce instituție vrei să trimiți sesizarea?</label>
+          <select
+            id="fr-authority"
+            class="mt-1 w-full h-11 px-3 rounded-lg border border-slate-700 bg-[#090d16] text-white text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+          >
+            <option value="dnsc">DNSC (Directoratul Național de Securitate Cibernetică – 1911)</option>
+            <option value="politie">Poliția Română (Plângere tentativă fraudă / înșelăciune)</option>
+            <option value="anspdcp">ANSPDCP (Reclamație GDPR – telemarketing ilegal fără acord)</option>
+            <option value="operator">Operatorul meu telecom (Orange / Vodafone / Digi – blocare abuz)</option>
+          </select>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label for="fr-phone" class="block text-xs font-semibold text-slate-300">Numărul de pe care ai fost contactat</label>
+            <input
+              id="fr-phone"
+              type="text"
+              value="<%= prefillPhone %>"
+              placeholder="Ex: 0374 875 023 sau +44..."
+              class="mt-1 w-full h-10 px-3 rounded-lg border border-slate-700 bg-[#090d16] text-white font-mono-num text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+            />
+          </div>
+          <div>
+            <label for="fr-date" class="block text-xs font-semibold text-slate-300">Data și ora aproximativă</label>
+            <input
+              id="fr-date"
+              type="text"
+              placeholder="Ex: 25.12.2026, ora 14:20"
+              class="mt-1 w-full h-10 px-3 rounded-lg border border-slate-700 bg-[#090d16] text-white text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+            />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label for="fr-channel" class="block text-xs font-semibold text-slate-300">Canalul incidentului</label>
+            <select
+              id="fr-channel"
+              class="mt-1 w-full h-10 px-3 rounded-lg border border-slate-700 bg-[#090d16] text-white text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+            >
+              <option value="Apel telefonic">Apel telefonic</option>
+              <option value="SMS">SMS</option>
+              <option value="WhatsApp">WhatsApp</option>
+              <option value="Apel + SMS / Link fals">Apel + SMS / Link fals</option>
+            </select>
+          </div>
+          <div>
+            <label for="fr-scenario" class="block text-xs font-semibold text-slate-300">Tipul incidentului</label>
+            <select
+              id="fr-scenario"
+              class="mt-1 w-full h-10 px-3 rounded-lg border border-slate-700 bg-[#090d16] text-white text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+            >
+              <option value="Tentativă de fraudă bancară / phishing">Tentativă fraudă bancară / phishing</option>
+              <option value="Imitare instituție publică (Poliție / ANAF / BNR)">Imitare Poliție / ANAF / BNR</option>
+              <option value="SMS fals curier (colet blocat / link fals)">SMS fals curier / colet</option>
+              <option value="Telemarketing agresiv fără consimțământ (GDPR)">Telemarketing ilegal fără acord (GDPR)</option>
+              <option value="Tentativă preluare cont WhatsApp">Tentativă preluare cont WhatsApp</option>
+              <option value="Apeluri automate / robocall / Wangiri">Apeluri automate / robocall / Wangiri</option>
+            </select>
+          </div>
+        </div>
+
+        <div>
+          <label for="fr-details" class="block text-xs font-semibold text-slate-300">Ce s-a întâmplat / link-ul sau mesajul primit (opțional)</label>
+          <textarea
+            id="fr-details"
+            rows="4"
+            placeholder="Ex: Apelantul a pretins că sună de la bancă despre un credit aprobat pe numele meu și a cerut codul primit prin SMS..."
+            class="mt-1 w-full rounded-lg border border-slate-700 bg-[#090d16] p-3 text-white text-sm leading-relaxed focus:outline-none focus:ring-2 focus:ring-blue-500"
+          ></textarea>
+        </div>
+
+        <button
+          type="submit"
+          class="w-full h-11 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-sm font-semibold cursor-pointer"
+        >
+          Actualizează modelul de sesizare
+        </button>
+      </form>
+
+      <div class="lg:col-span-6 rounded-2xl border border-slate-800 bg-[#111827] p-6 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <h2 class="text-base font-bold text-white">Model sesizare gata de trimis</h2>
+          <div class="flex items-center gap-2">
+            <button
+              type="button"
+              id="fr-copy-btn"
+              class="px-3.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold cursor-pointer"
+            >
+              Copiază textul
+            </button>
+            <button
+              type="button"
+              id="fr-download-btn"
+              class="px-3.5 py-1.5 rounded-lg border border-slate-700 bg-slate-900 hover:bg-slate-800 text-slate-200 text-xs font-semibold cursor-pointer"
+            >
+              Descarcă .txt
+            </button>
+          </div>
+        </div>
+
+        <textarea
+          id="fr-output"
+          rows="16"
+          readonly
+          class="w-full rounded-xl border border-slate-700 bg-[#090d16] p-4 font-mono-num text-xs text-slate-200 leading-relaxed focus:outline-none"
+        ></textarea>
+
+        <div class="rounded-xl border border-slate-800 bg-[#0d1321] p-4 text-xs text-slate-300 space-y-1.5">
+          <p class="font-bold text-white">Canale oficiale de raportare în România:</p>
+          <p>• <strong>DNSC:</strong> telefon <strong>1911</strong> sau portalul oficial <em>pnrisc.dnsc.ro</em></p>
+          <p>• <strong>Poliția Română:</strong> secția de poliție de domiciliu sau <em>politiaromana.ro</em> (secțiunea Petiții)</p>
+          <p>• <strong>ANSPDCP (GDPR):</strong> <em>dataprotection.ro</em> (secțiunea Plângeri)</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <% if (faqs && faqs.length > 0) { %>
+  <section class="bg-[#0d1321] border-t border-slate-800/90">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 py-12">
+      <h2 class="font-display text-xl font-bold text-white">Întrebări frecvente</h2>
+      <div class="mt-6 grid grid-cols-1 md:grid-cols-3 gap-4">
+        <% faqs.forEach(function (item) { %>
+        <div class="rounded-xl border border-slate-800 bg-[#111827] p-5">
+          <h3 class="text-sm font-bold text-white"><%= item.question %></h3>
+          <p class="mt-2 text-sm text-slate-400 leading-relaxed"><%= item.answer %></p>
+        </div>
+        <% }) %>
+      </div>
+    </div>
+  </section>
+  <% } %>
+</main>
+
+<%- include('partials/footer') %>

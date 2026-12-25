@@ -1,0 +1,163 @@
+<%- include('partials/head') %>
+<%- include('partials/header') %>
+
+<main class="flex-1">
+  <section class="bg-gradient-to-b from-[#111827] via-[#0d1321] to-[#090d16] border-b border-slate-800/90">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 py-10 sm:py-14">
+      <nav aria-label="Breadcrumb" class="text-xs text-slate-400 flex items-center gap-2">
+        <a href="/" class="hover:text-blue-400">Acasă</a>
+        <span aria-hidden="true">/</span>
+        <span class="text-slate-200">Verificator SMS & Link-uri Țeapă</span>
+      </nav>
+
+      <div class="mt-4 max-w-3xl">
+        <span class="inline-flex items-center px-2.5 py-1 rounded-md text-xs font-semibold bg-blue-950/70 text-blue-300 border border-blue-800/70">
+          Analiză instant · Nu salvăm mesajul tău
+        </span>
+        <h1 class="mt-3 font-display text-3xl sm:text-4xl font-extrabold tracking-tight text-white text-balance">
+          Verificator SMS, mesaje WhatsApp și link-uri suspecte
+        </h1>
+        <p class="mt-3 text-base text-slate-400 leading-relaxed">
+          Ai primit un SMS cu „colet blocat”, un mesaj de la „bancă” sau un link dubios pe WhatsApp? Lipește-l mai jos înainte să dai click. Detectăm automat tiparele active de phishing din România, imitările de brand și verificăm orice număr de telefon din text în baza CineMaSunat.
+        </p>
+      </div>
+    </div>
+  </section>
+
+  <section class="max-w-6xl mx-auto px-4 sm:px-6 py-10">
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+      <!-- Input Form -->
+      <div class="lg:col-span-7 space-y-5">
+        <form id="sms-analyzer-form" class="rounded-2xl border border-slate-800 bg-[#111827] p-6 space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <label for="sms-input" class="text-sm font-bold text-white">
+              Lipește textul SMS-ului, mesajului WhatsApp sau link-ul suspect
+            </label>
+            <span id="sms-char-count" class="text-xs text-slate-400 font-mono-num">0 / 2000</span>
+          </div>
+
+          <textarea
+            id="sms-input"
+            rows="6"
+            maxlength="2000"
+            required
+            placeholder="Ex: Posta Romana: Coletul dumneavoastra nu a putut fi livrat din cauza adresei incomplete. Actualizati adresa in 24h la http://posta-colet-ro.xyz"
+            class="w-full rounded-xl border border-slate-700 bg-[#090d16] p-4 text-sm text-white placeholder:text-slate-500 leading-relaxed focus:outline-none focus:ring-2 focus:ring-blue-500"
+          ></textarea>
+
+          <!-- 1-click Demo Presets -->
+          <div class="space-y-2">
+            <p class="text-xs font-medium text-slate-400">Testează rapid cu exemple reale de țepe din România:</p>
+            <div class="flex flex-wrap gap-2">
+              <button
+                type="button"
+                data-sms-demo="Posta Romana: Coletul dvs. AWB 99421 este blocat in depozit din cauza adresei incomplete. Va rugam sa actualizati adresa si sa achitati taxa de 11.50 RON in 24 de ore: https://posta-romana-colet.xyz/livrare"
+                class="px-3 py-1.5 rounded-lg border border-slate-700 bg-slate-900 hover:bg-slate-800 text-xs text-slate-300 cursor-pointer"
+              >
+                SMS fals Curier / Colet
+              </button>
+              <button
+                type="button"
+                data-sms-demo="Buna! Te rog ajuta-ma si voteaza-o pe fiica mea la concursul de dans, mai are nevoie de 2 voturi sa castige bursa! Intra pe linkul asta si baga codul de pe WhatsApp: https://bit.ly/vot-concurs-ro"
+                class="px-3 py-1.5 rounded-lg border border-slate-700 bg-slate-900 hover:bg-slate-800 text-xs text-slate-300 cursor-pointer"
+              >
+                WhatsApp „Votează copilul”
+              </button>
+              <button
+                type="button"
+                data-sms-demo="ALERTA BT Pay: Contul dumneavoastra a fost suspendat temporar pentru o tranzactie neautorizata. Confirmati urgent codul SMS si instalati AnyDesk sau sunati la 0374 875 023. Link: https://bt-pay-verificare.top"
+                class="px-3 py-1.5 rounded-lg border border-slate-700 bg-slate-900 hover:bg-slate-800 text-xs text-slate-300 cursor-pointer"
+              >
+                Falsă Bancă + Număr raportat
+              </button>
+            </div>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-3 pt-1">
+            <button
+              type="submit"
+              id="sms-submit-btn"
+              class="h-12 px-6 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-sm font-semibold transition-colors cursor-pointer shadow-lg shadow-blue-950/50"
+            >
+              Analizează mesajul acum
+            </button>
+            <button
+              type="button"
+              id="sms-clear-btn"
+              class="h-12 px-4 rounded-xl border border-slate-700 bg-slate-900 hover:bg-slate-800 text-slate-300 text-sm font-semibold cursor-pointer"
+            >
+              Curăță
+            </button>
+          </div>
+          <p class="text-xs text-slate-500">
+            Confidențialitate: nu lipi parole, CNP sau numere de card. Textul analizat NU este salvat în baza de date.
+          </p>
+        </form>
+
+        <div id="sms-error-box" class="hidden rounded-xl border border-red-800/80 bg-red-950/60 px-4 py-3 text-sm text-red-200"></div>
+
+        <!-- Dynamic Results Container -->
+        <div id="sms-result-box" class="hidden space-y-5"></div>
+      </div>
+
+      <!-- Sidebar Tips -->
+      <aside class="lg:col-span-5 space-y-5">
+        <div class="rounded-2xl border border-slate-800 bg-[#111827] p-6 space-y-4">
+          <h2 class="text-base font-bold text-white">Ce verifică automat detectorul?</h2>
+          <ul class="space-y-3 text-sm text-slate-300">
+            <li class="flex items-start gap-2.5">
+              <span class="text-blue-400 font-bold">01.</span>
+              <span><strong>Imitare de brand (typosquatting):</strong> verifică dacă un link pretinde că e FAN Courier, Poșta Română, Sameday, BT, ING, Revolut sau ANAF pe un domeniu fals.</span>
+            </li>
+            <li class="flex items-start gap-2.5">
+              <span class="text-blue-400 font-bold">02.</span>
+              <span><strong>Link-uri scurtate & TLD-uri de risc:</strong> semnalează adrese mascate (<code class="font-mono-num text-slate-200">bit.ly</code>, <code class="font-mono-num text-slate-200">.xyz</code>, <code class="font-mono-num text-slate-200">.top</code>, <code class="font-mono-num text-slate-200">.click</code>) sau IP-uri brute.</span>
+            </li>
+            <li class="flex items-start gap-2.5">
+              <span class="text-blue-400 font-bold">03.</span>
+              <span><strong>Tipare de inginerie socială:</strong> detectează solicitări de coduri OTP/SMS, aplicații AnyDesk/TeamViewer, urgențe false și metoda „votează copilul”.</span>
+            </li>
+            <li class="flex items-start gap-2.5">
+              <span class="text-blue-400 font-bold">04.</span>
+              <span><strong>Verificare live a numerelor din mesaj:</strong> extrage automat orice număr românesc din text și îl verifică în baza comunității CineMaSunat.</span>
+            </li>
+          </ul>
+        </div>
+
+        <div class="rounded-2xl border border-amber-800/60 bg-amber-950/30 p-5 space-y-2">
+          <h3 class="text-sm font-bold text-amber-300">Ai dat deja click sau ai oferit date?</h3>
+          <p class="text-xs text-slate-300 leading-relaxed">
+            Blochează cardul din aplicația băncii, sună la <strong>DNSC (1911)</strong> și folosește generatorul nostru rapid de sesizări pentru a raporta incidentul.
+          </p>
+          <div class="pt-2 flex flex-wrap gap-2">
+            <a href="/raporteaza-frauda" class="px-3.5 py-2 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-bold">
+              Generează sesizare &rarr;
+            </a>
+            <a href="/numere-oficiale" class="px-3.5 py-2 rounded-lg border border-slate-700 bg-slate-900 hover:bg-slate-800 text-slate-200 text-xs font-semibold">
+              Numere oficiale bănci
+            </a>
+          </div>
+        </div>
+      </aside>
+    </div>
+  </section>
+
+  <!-- FAQ -->
+  <% if (faqs && faqs.length > 0) { %>
+  <section class="bg-[#0d1321] border-t border-slate-800/90">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 py-12">
+      <h2 class="font-display text-xl font-bold text-white">Întrebări frecvente</h2>
+      <div class="mt-6 grid grid-cols-1 md:grid-cols-3 gap-4">
+        <% faqs.forEach(function (item) { %>
+        <div class="rounded-xl border border-slate-800 bg-[#111827] p-5">
+          <h3 class="text-sm font-bold text-white"><%= item.question %></h3>
+          <p class="mt-2 text-sm text-slate-400 leading-relaxed"><%= item.answer %></p>
+        </div>
+        <% }) %>
+      </div>
+    </div>
+  </section>
+  <% } %>
+</main>
+
+<%- include('partials/footer') %>

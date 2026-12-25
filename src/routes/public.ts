@@ -26,17 +26,26 @@ import {
   createRemovalRequest,
   getActiveSiteAds,
   getApprovedReportsForPhone,
+  getDangerousPhonesForVcard,
   getHomepageData,
   getIndexablePhonesPage,
   getPendingNumbersList,
   getPhoneRecordByCanonical,
   getPublishedCustomPageBySlug,
   getPublishedCustomPages,
+  getRecentDangerousReportsForAlerts,
   getRecentReportsList,
   getTodayIso,
   getTopSpamNumbers,
   SITEMAP_PAGE_SIZE,
 } from '../db/queries.ts';
+import {
+  getInternationalPrefixByCode,
+  INTERNATIONAL_PREFIXES,
+  lookupInternationalPrefix,
+} from '../lib/international-prefixes.ts';
+import { OFFICIAL_CATEGORIES, OFFICIAL_NUMBERS } from '../lib/official-numbers.ts';
+import { SCAM_SCENARIOS } from '../lib/scam-alerts.ts';
 import { renderSafeMarkdown } from '../lib/markdown.ts';
 import {
   gdprRateLimiter,
@@ -107,6 +116,7 @@ publicRouter.use(async (req: Request, res: Response, next: NextFunction) => {
     req.method === 'GET' &&
     !req.path.endsWith('.xml') &&
     !req.path.endsWith('.txt') &&
+    !req.path.endsWith('.vcf') &&
     req.path !== '/cauta'
   ) {
     try {
@@ -888,6 +898,411 @@ publicRouter.get('/prefixe', publicPageRateLimiter, (req: Request, res: Response
   });
 });
 
+// ============================================================
+// 5c. Utilitare Anti-Spam & SEO:
+//     /blocheaza-spam (+ /lista.vcf), /verifica-sms,
+//     /prefixe-internationale (+ /prefix-tara/:code),
+//     /numere-oficiale, /raporteaza-frauda, /alerte-tepe
+// ============================================================
+publicRouter.get('/blocheaza-spam', publicPageRateLimiter, async (req: Request, res: Response) => {
+  try {
+    const [allDangerous, onlyScam] = await Promise.all([
+      getDangerousPhonesForVcard('all', 100),
+      getDangerousPhonesForVcard('teapa', 100),
+    ]);
+
+    const faqs = [
+      {
+        question: 'Cum blochez toate numerele de spam din România fără să instalez Truecaller?',
+        answer:
+          'Descarci fișierul gratuit vCard (.vcf) de pe această pagină, îl imporți ca un singur contact în agenda telefonului („⛔ Spam & Țepe România – CineMaSunat”), apoi deschizi contactul și apeși „Blochează contactul”. Nu îți cerem acces la agendă și nu instalăm nicio aplicație.',
+      },
+      {
+        question: 'Funcționează lista de blocare .vcf atât pe Android, cât și pe iPhone (iOS)?',
+        answer:
+          'Da. Formatul standard vCard 3.0 cu numere în format internațional (+40...) este nativ recunoscut atât de Android (Google Contacts / Samsung Contacts), cât și de iPhone (iOS Contacts).',
+      },
+      {
+        question: 'Cât de des se actualizează lista de numere spam și țeapă?',
+        answer:
+          'Fișierul .vcf este generat dinamic din baza de date live CineMaSunat pe baza celor mai raportate numere confirmate ca Spam sau Țeapă. Poți reveni lunar pentru a actualiza contactul.',
+      },
+    ];
+
+    const seo = buildSeoMeta({
+      req,
+      path: '/blocheaza-spam',
+      title: 'Blochează Spam & Țepe România (Listă .vcf Gratuită) – Fără Truecaller',
+      description:
+        'Descarcă gratuit fișierul vCard (.vcf) cu cele mai raportate numere spam și țeapă din România și blochează-le în 10 secunde pe Android sau iPhone, fără aplicații care îți accesează agenda.',
+      robots: 'index, follow',
+      breadcrumbs: [
+        { name: 'Acasă', url: '/' },
+        { name: 'Blochează spam (.vcf)', url: '/blocheaza-spam' },
+      ],
+      pageType: 'WebPage',
+      faq: faqs,
+    });
+
+    res.render('block-spam', {
+      seo,
+      activeNav: 'utilitare',
+      allCount: allDangerous.length,
+      scamCount: onlyScam.length,
+      previewItems: allDangerous.slice(0, 20).map((item) => ({
+        ...item,
+        risk: getRiskPresentation(item.riskLabel, item.riskScore, item.reportCount),
+      })),
+      faqs,
+    });
+  } catch (error) {
+    console.error('Block spam page failed:', error);
+    res.status(500).render('error', {
+      statusCode: 500,
+      heading: 'Eroare temporară',
+      message: 'Nu am putut încărca pagina de blocare spam.',
+      seo: buildSeoMeta({
+        req,
+        path: '/blocheaza-spam',
+        title: 'Eroare – CineMaSunat',
+        description: 'Eroare temporară.',
+        robots: 'noindex, nofollow',
+        breadcrumbs: [{ name: 'Acasă', url: '/' }],
+      }),
+      activeNav: 'utilitare',
+    });
+  }
+});
+
+publicRouter.get('/blocheaza-spam/lista.vcf', searchRateLimiter, async (req: Request, res: Response) => {
+  try {
+    const filterParam = req.query['filtru'] === 'teapa' ? 'teapa' : 'all';
+    const items = await getDangerousPhonesForVcard(filterParam, 100);
+    const contactName =
+      filterParam === 'teapa'
+        ? '⛔ Țepe România (CineMaSunat)'
+        : '⛔ Spam & Țepe România (CineMaSunat)';
+    const fileName =
+      filterParam === 'teapa'
+        ? 'CineMaSunat-Tepe-Romania.vcf'
+        : 'CineMaSunat-Lista-Spam-Romania.vcf';
+    const baseUrl = getBaseUrl(req);
+    const todayStr = new Date().toISOString().slice(0, 10);
+
+    const lines: string[] = [
+      'BEGIN:VCARD',
+      'VERSION:3.0',
+      `FN:${contactName}`,
+      `N:CineMaSunat;${filterParam === 'teapa' ? 'Tepe Romania' : 'Spam & Tepe Romania'};;;`,
+      'ORG:CineMaSunat.online Anti-Spam',
+      `NOTE:Lista automata cu ${items.length} numere raportate (${todayStr}) generata de ${baseUrl}/blocheaza-spam. Deschide acest contact si apasa Blocheaza pentru a respinge apelurile.`,
+    ];
+
+    for (const item of items) {
+      const digits = item.phone.replace(/\D+/g, '');
+      const intl = digits.startsWith('0') && (digits.length === 10 || digits.length === 7)
+        ? `+40${digits.slice(1)}`
+        : digits;
+      if (intl) {
+        lines.push(`TEL;TYPE=CELL:${intl}`);
+      }
+    }
+
+    lines.push(`URL:${baseUrl}/blocheaza-spam`, `REV:${new Date().toISOString()}`, 'END:VCARD', '');
+
+    res.setHeader('Content-Type', 'text/vcard; charset=utf-8');
+    res.setHeader('Content-Disposition', `attachment; filename="${fileName}"`);
+    res.setHeader('Cache-Control', 'public, max-age=300');
+    res.send(lines.join('\r\n'));
+  } catch (error) {
+    console.error('vCard generation failed:', error);
+    res.status(500).setHeader('Content-Type', 'text/plain; charset=utf-8').send('Eroare la generarea listei vCard.');
+  }
+});
+
+publicRouter.get('/verifica-sms', publicPageRateLimiter, (req: Request, res: Response) => {
+  const faqs = [
+    {
+      question: 'Se salvează mesajul meu SMS sau WhatsApp pe serverele CineMaSunat?',
+      answer:
+        'Nu. Analiza este realizată instant în memorie, fără a salva sau loga textul introdus de tine. Verificăm doar tiparele de phishing, structura link-urilor și eventualele numere de telefon românești prezente în baza publică CineMaSunat.',
+    },
+    {
+      question: 'Cum recunosc un SMS fals de la Poșta Română, FAN Courier sau Sameday?',
+      answer:
+        'Curierii reali din România nu trimit mesaje de pe numere mobile necunoscute cerând „plata unei taxe de 9–12 lei pentru adresă incompletă” pe domenii dubioase (.xyz, .top, .shop, .click) sau link-uri scurtate.',
+    },
+    {
+      question: 'Ce fac dacă am dat deja click pe un link de phishing?',
+      answer:
+        'Dacă doar ai deschis pagina fără să introduci date, închide-o imediat. Dacă ai introdus date de card, blochează cardul din aplicația băncii și sună imediat la bancă + DNSC (1911). Dacă ai introdus un cod WhatsApp, deconectează imediat dispozitivele necunoscute din Setări.',
+    },
+  ];
+
+  const seo = buildSeoMeta({
+    req,
+    path: '/verifica-sms',
+    title: 'Verificator SMS & Link-uri Țeapă România – Detector Phishing Gratuit',
+    description:
+      'Verifică gratuit dacă un SMS, mesaj WhatsApp sau link primit este o tentativă de țeapă / phishing (fals curier, falsă bancă, ANAF, „votează copilul”). 100% privat, fără stocare.',
+    robots: 'index, follow',
+    breadcrumbs: [
+      { name: 'Acasă', url: '/' },
+      { name: 'Verificator SMS & Link-uri', url: '/verifica-sms' },
+    ],
+    pageType: 'WebPage',
+    faq: faqs,
+  });
+
+  res.render('verify-sms', {
+    seo,
+    activeNav: 'utilitare',
+    faqs,
+  });
+});
+
+publicRouter.get('/prefixe-internationale', publicPageRateLimiter, (req: Request, res: Response) => {
+  const rawQuery = typeof req.query['q'] === 'string' ? req.query['q'].trim() : '';
+  const lookup = rawQuery ? lookupInternationalPrefix(rawQuery) : null;
+
+  const faqs = [
+    {
+      question: 'Ce este un apel de tip Wangiri („ping call”) din străinătate?',
+      answer:
+        'Wangiri este o fraudă telefonică în care telefonul sună 1–2 secunde de pe un număr străin (+216, +234, +252, +375 etc.) și se închide imediat, ca să te determine să suni înapoi la un tarif internațional foarte mare.',
+    },
+    {
+      question: 'De ce primesc apeluri sau mesaje WhatsApp cu +44, +31, +62 sau +91?',
+      answer:
+        'Aceste prefixe (Marea Britanie, Olanda, Indonezia, India) sunt frecvent folosite în campanii automate de spam, oferte false de joburi remote („task scam”) sau investiții crypto. Nu răspunde și blochează numărul.',
+    },
+  ];
+
+  const seo = buildSeoMeta({
+    req,
+    path: '/prefixe-internationale',
+    title: 'Prefixe Internaționale – Ce țară m-a sunat? (+44, +49, +31, +216) & Risc Wangiri',
+    description:
+      'Află imediat ce țară are prefixul internațional care te-a sunat (+44, +49, +31, +39, +34, +216, +373 etc.) și verifică nivelul de risc pentru apeluri Wangiri / spam din străinătate.',
+    robots: rawQuery ? 'noindex, follow' : 'index, follow',
+    breadcrumbs: [
+      { name: 'Acasă', url: '/' },
+      { name: 'Prefixe România', url: '/prefixe' },
+      { name: 'Prefixe internaționale', url: '/prefixe-internationale' },
+    ],
+    pageType: 'WebPage',
+    faq: faqs,
+  });
+
+  res.render('international-prefixes', {
+    seo,
+    activeNav: 'utilitare',
+    rawQuery,
+    lookup,
+    prefixes: INTERNATIONAL_PREFIXES,
+    faqs,
+  });
+});
+
+publicRouter.get('/prefix-tara/:code', publicPageRateLimiter, (req: Request, res: Response) => {
+  const rawCode = (req.params['code'] || '').replace(/^\+/, '').replace(/^00/, '').replace(/\D+/g, '');
+  const entry = getInternationalPrefixByCode(rawCode);
+  if (!entry) {
+    res.status(404).render('error', {
+      statusCode: 404,
+      heading: 'Prefix internațional necunoscut',
+      message: 'Nu am găsit acest prefix de țară în catalog. Încearcă căutarea din lista completă de prefixe internaționale.',
+      seo: buildSeoMeta({
+        req,
+        path: req.path,
+        title: 'Prefix internațional necunoscut – CineMaSunat',
+        description: 'Prefix internațional necunoscut.',
+        robots: 'noindex, nofollow',
+        breadcrumbs: [
+          { name: 'Acasă', url: '/' },
+          { name: 'Prefixe internaționale', url: '/prefixe-internationale' },
+        ],
+      }),
+      activeNav: 'utilitare',
+    });
+    return;
+  }
+
+  const related = INTERNATIONAL_PREFIXES.filter((p) => p.code !== entry.code && p.region === entry.region).slice(0, 6);
+  const faqs = [
+    {
+      question: `Ce țară are prefixul telefonic ${entry.displayCode} (00${entry.code})?`,
+      answer: `Prefixul internațional ${entry.displayCode} (sau 00${entry.code}) aparține țării ${entry.countryRo} (${entry.region}, fus orar ${entry.utcOffset}).`,
+    },
+    {
+      question: `Este sigur să sun înapoi un număr necunoscut cu ${entry.displayCode}?`,
+      answer:
+        entry.wangiriRisk === 'ridicat'
+          ? `Nu este recomandat. Prefixul ${entry.displayCode} are risc ridicat de apeluri nesolicitate, spam sau Wangiri (costuri mari la apelare inversă). Sună înapoi doar dacă recunoști persoana sau compania.`
+          : `Dacă nu aștepți un apel din ${entry.countryRo} și numărul nu îți este cunoscut, evită să suni înapoi pentru a preveni costurile internaționale inutile sau apelurile spam.`,
+    },
+  ];
+
+  const seo = buildSeoMeta({
+    req,
+    path: `/prefix-tara/${entry.code}`,
+    title: `Prefix ${entry.displayCode} (00${entry.code}) – Ce țară este? ${entry.countryRo} & Risc Apeluri`,
+    description: `Prefixul ${entry.displayCode} (00${entry.code}) aparține de ${entry.countryRo} (${entry.region}). Vezi nivelul de risc Wangiri/spam, fusul orar și recomandările de siguranță.`,
+    robots: 'index, follow',
+    breadcrumbs: [
+      { name: 'Acasă', url: '/' },
+      { name: 'Prefixe internaționale', url: '/prefixe-internationale' },
+      { name: `${entry.displayCode} ${entry.countryRo}`, url: `/prefix-tara/${entry.code}` },
+    ],
+    pageType: 'WebPage',
+    faq: faqs,
+  });
+
+  res.render('international-prefix-detail', {
+    seo,
+    activeNav: 'utilitare',
+    entry,
+    related,
+    faqs,
+  });
+});
+
+publicRouter.get('/numere-oficiale', publicPageRateLimiter, (req: Request, res: Response) => {
+  const seo = buildSeoMeta({
+    req,
+    path: '/numere-oficiale',
+    title: 'Numere Oficiale Verificate România – Bănci, Curieri, Telecom, Urgențe (DNSC 1911)',
+    description:
+      'Director complet cu numerele oficiale de relații clienți din România: bănci (BT, BCR, ING, Raiffeisen, CEC, Salt Bank), curieri (FAN, Sameday, Cargus, DPD, Poșta), telecom, energie și urgențe.',
+    robots: 'index, follow',
+    breadcrumbs: [
+      { name: 'Acasă', url: '/' },
+      { name: 'Numere oficiale România', url: '/numere-oficiale' },
+    ],
+    pageType: 'CollectionPage',
+  });
+
+  res.render('official-numbers', {
+    seo,
+    activeNav: 'utilitare',
+    categories: OFFICIAL_CATEGORIES,
+    entries: OFFICIAL_NUMBERS,
+  });
+});
+
+publicRouter.get('/raporteaza-frauda', publicPageRateLimiter, (req: Request, res: Response) => {
+  const prefillPhone = typeof req.query['numar'] === 'string' ? req.query['numar'].trim().slice(0, 30) : '';
+  const faqs = [
+    {
+      question: 'Unde reclam o tentativă de fraudă telefonică sau SMS phishing în România?',
+      answer:
+        'Incidentele cibernetice și tentativele de phishing se raportează la DNSC (telefon 1911 sau formularul oficial al Directoratului). Dacă ai suferit un prejudiciu financiar, depune plângere și la Poliția Română și contactează imediat banca.',
+    },
+    {
+      question: 'Unde reclam apelurile comerciale (telemarketing) insistente fără acordul meu?',
+      answer:
+        'Apelurile comerciale nesolicitate fără consimțământ pot fi reclamate la operatorul tău telecom și la ANSPDCP (Autoritatea Națională de Supraveghere a Prelucrării Datelor cu Caracter Personal) în baza GDPR.',
+    },
+    {
+      question: 'Se salvează datele completate în generatorul de sesizare?',
+      answer:
+        'Nu. Textul sesizării este generat 100% local în browserul tău și nu este trimis sau salvat pe serverele CineMaSunat.',
+    },
+  ];
+
+  const seo = buildSeoMeta({
+    req,
+    path: '/raporteaza-frauda',
+    title: 'Generator Sesizare Fraudă Telefonică & Spam GDPR (DNSC 1911, Poliție, ANSPDCP)',
+    description:
+      'Generează rapid în browser un model complet de sesizare pentru DNSC (1911), Poliția Română, ANSPDCP (telemarketing ilegal) sau operatorul telecom + checklist de urgență în primele 5 minute.',
+    robots: 'index, follow',
+    breadcrumbs: [
+      { name: 'Acasă', url: '/' },
+      { name: 'Raportează fraudă (Generator)', url: '/raporteaza-frauda' },
+    ],
+    pageType: 'WebPage',
+    faq: faqs,
+  });
+
+  res.render('report-fraud', {
+    seo,
+    activeNav: 'utilitare',
+    prefillPhone,
+    faqs,
+  });
+});
+
+publicRouter.get('/alerte-tepe', publicPageRateLimiter, async (req: Request, res: Response) => {
+  try {
+    const recentDangerous = await getRecentDangerousReportsForAlerts(100);
+
+    // Match real reported numbers from DB to each active Romanian scam scenario
+    const enrichedScenarios = SCAM_SCENARIOS.map((sc) => {
+      const matchedMap = new Map<
+        string,
+        { phone: string; displayPhone: string; riskScore: number; reportCount: number }
+      >();
+
+      for (const rep of recentDangerous) {
+        if (matchedMap.has(rep.phone)) continue;
+        const haystack = `${rep.comment} ${rep.category}`.toLowerCase();
+        const hits = sc.matchKeywords.some((kw) => haystack.includes(kw.toLowerCase()));
+        if (hits) {
+          matchedMap.set(rep.phone, {
+            phone: rep.phone,
+            displayPhone: rep.displayPhone,
+            riskScore: rep.riskScore,
+            reportCount: rep.reportCount,
+          });
+        }
+        if (matchedMap.size >= 6) break;
+      }
+
+      return {
+        ...sc,
+        matchedPhones: Array.from(matchedMap.values()),
+      };
+    });
+
+    const seo = buildSeoMeta({
+      req,
+      path: '/alerte-tepe',
+      title: 'Alerte Țepe Telefonice Active în România – Metode de Fraudă & Numere Raportate',
+      description:
+        'Cele mai active scenarii de fraudă telefonică și SMS în România: metoda Polițistul, fals ANAF, fals BT Pay / Revolut, fals curier, WhatsApp „votează copilul” — cu numere reale raportate.',
+      robots: 'index, follow',
+      breadcrumbs: [
+        { name: 'Acasă', url: '/' },
+        { name: 'Alerte țepe active', url: '/alerte-tepe' },
+      ],
+      pageType: 'CollectionPage',
+    });
+
+    res.render('scam-alerts', {
+      seo,
+      activeNav: 'utilitare',
+      scenarios: enrichedScenarios,
+    });
+  } catch (error) {
+    console.error('Scam alerts hub failed:', error);
+    res.status(500).render('error', {
+      statusCode: 500,
+      heading: 'Eroare temporară',
+      message: 'Nu am putut încărca alertele de fraudă.',
+      seo: buildSeoMeta({
+        req,
+        path: '/alerte-tepe',
+        title: 'Eroare – CineMaSunat',
+        description: 'Eroare temporară.',
+        robots: 'noindex, nofollow',
+        breadcrumbs: [{ name: 'Acasă', url: '/' }],
+      }),
+      activeNav: 'utilitare',
+    });
+  }
+});
+
 publicRouter.get('/sterge-numar', publicPageRateLimiter, (req: Request, res: Response) => {
   const prefillPhone = typeof req.query['numar'] === 'string' ? req.query['numar'].trim() : '';
   const seo = buildSeoMeta({
@@ -1174,6 +1589,12 @@ publicRouter.get('/llms.txt', publicPageRateLimiter, async (req: Request, res: R
       `- [Top Numere Spam & Țeapă](${baseUrl}/top-spam): Clasamentul actualizat al celor mai raportate numere din România.`,
       `- [Ultimele Raportări](${baseUrl}/recente): Flux cronologic cu avertismentele comunității.`,
       `- [Prefixe Telefonice România](${baseUrl}/prefixe): Ghid complet ANCOM cu județe (02xx/03xx), operatori mobili (07xx) și servicii non-geografice.`,
+      `- [Blochează Spam & Țepe (.vcf)](${baseUrl}/blocheaza-spam): Listă gratuită vCard (.vcf) generată dinamic din cele mai periculoase numere raportate din România, pentru blocare pe Android și iPhone fără Truecaller.`,
+      `- [Verificator SMS & Link-uri Țeapă](${baseUrl}/verifica-sms): Analizor gratuit și privat pentru detectarea mesajelor phishing (fals curier, falsă bancă, ANAF, WhatsApp) și verificarea numerelor din text.`,
+      `- [Prefixe Internaționale & Risc Wangiri](${baseUrl}/prefixe-internationale): Identificare prefixe străine (+44, +49, +31, +216 etc.) și alerte de suprataxă Wangiri.`,
+      `- [Numere Oficiale Verificate România](${baseUrl}/numere-oficiale): Director oficial cu numerele de suport ale băncilor, curierilor, operatorilor telecom, furnizorilor de energie și urgențelor (112, DNSC 1911).`,
+      `- [Alerte Țepe Active România](${baseUrl}/alerte-tepe): Ghid cu metodele actuale de fraudă telefonică și SMS conectat la numerele reale raportate de comunitate.`,
+      `- [Generator Sesizare Fraudă & GDPR](${baseUrl}/raporteaza-frauda): Model rapid generat local în browser pentru sesizări către DNSC (1911), Poliția Română și ANSPDCP.`,
       `- [Ștergere Număr Personal (GDPR)](${baseUrl}/sterge-numar): Formular Art. 17 GDPR pentru eliminarea numerelor personale.`,
       '',
     ];
@@ -1359,8 +1780,20 @@ publicRouter.get('/sitemap.xml', async (req: Request, res: Response) => {
       { loc: `${baseUrl}/locator`, changefreq: 'daily', priority: '0.9', lastmod: nowIso },
       { loc: `${baseUrl}/top-spam`, changefreq: 'hourly', priority: '0.9', lastmod: nowIso },
       { loc: `${baseUrl}/recente`, changefreq: 'hourly', priority: '0.8', lastmod: nowIso },
+      { loc: `${baseUrl}/blocheaza-spam`, changefreq: 'daily', priority: '0.9', lastmod: nowIso },
+      { loc: `${baseUrl}/verifica-sms`, changefreq: 'weekly', priority: '0.9', lastmod: nowIso },
+      { loc: `${baseUrl}/alerte-tepe`, changefreq: 'daily', priority: '0.9', lastmod: nowIso },
+      { loc: `${baseUrl}/numere-oficiale`, changefreq: 'monthly', priority: '0.8', lastmod: nowIso },
+      { loc: `${baseUrl}/prefixe-internationale`, changefreq: 'monthly', priority: '0.8', lastmod: nowIso },
+      { loc: `${baseUrl}/raporteaza-frauda`, changefreq: 'monthly', priority: '0.8', lastmod: nowIso },
       { loc: `${baseUrl}/prefixe`, changefreq: 'monthly', priority: '0.7', lastmod: nowIso },
       { loc: `${baseUrl}/sterge-numar`, changefreq: 'yearly', priority: '0.3', lastmod: nowIso },
+      ...INTERNATIONAL_PREFIXES.map((p) => ({
+        loc: `${baseUrl}/prefix-tara/${p.code}`,
+        changefreq: 'monthly',
+        priority: '0.6',
+        lastmod: nowIso,
+      })),
       ...publishedPages.map((pg) => ({
         loc: `${baseUrl}/pagina/${pg.slug}`,
         changefreq: 'weekly',
@@ -1399,8 +1832,20 @@ publicRouter.get('/sitemap-static.xml', async (req: Request, res: Response) => {
     { loc: `${baseUrl}/locator`, changefreq: 'daily', priority: '0.9', lastmod: nowIso },
     { loc: `${baseUrl}/top-spam`, changefreq: 'hourly', priority: '0.9', lastmod: nowIso },
     { loc: `${baseUrl}/recente`, changefreq: 'hourly', priority: '0.8', lastmod: nowIso },
+    { loc: `${baseUrl}/blocheaza-spam`, changefreq: 'daily', priority: '0.9', lastmod: nowIso },
+    { loc: `${baseUrl}/verifica-sms`, changefreq: 'weekly', priority: '0.9', lastmod: nowIso },
+    { loc: `${baseUrl}/alerte-tepe`, changefreq: 'daily', priority: '0.9', lastmod: nowIso },
+    { loc: `${baseUrl}/numere-oficiale`, changefreq: 'monthly', priority: '0.8', lastmod: nowIso },
+    { loc: `${baseUrl}/prefixe-internationale`, changefreq: 'monthly', priority: '0.8', lastmod: nowIso },
+    { loc: `${baseUrl}/raporteaza-frauda`, changefreq: 'monthly', priority: '0.8', lastmod: nowIso },
     { loc: `${baseUrl}/prefixe`, changefreq: 'monthly', priority: '0.7', lastmod: nowIso },
     { loc: `${baseUrl}/sterge-numar`, changefreq: 'yearly', priority: '0.3', lastmod: nowIso },
+    ...INTERNATIONAL_PREFIXES.map((p) => ({
+      loc: `${baseUrl}/prefix-tara/${p.code}`,
+      changefreq: 'monthly',
+      priority: '0.6',
+      lastmod: nowIso,
+    })),
     ...publishedPages.map((pg) => ({
       loc: `${baseUrl}/pagina/${pg.slug}`,
       changefreq: 'weekly',

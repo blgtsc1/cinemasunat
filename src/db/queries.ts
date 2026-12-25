@@ -1,4 +1,4 @@
-import { and, count, desc, eq, gt, sql } from 'drizzle-orm';
+import { and, count, desc, eq, gt, gte, inArray, or, sql } from 'drizzle-orm';
 import { db } from './index.ts';
 import {
   adminSettings,
@@ -1131,5 +1131,93 @@ export async function incrementSiteAdClick(id: number) {
   } catch (error) {
     console.error('Failed to increment ad click:', error);
     return null;
+  }
+}
+
+// ============================================================
+// Utilities Queries (vCard Blocklist, SMS Phone Lookup, Scam Alerts Hub)
+// ============================================================
+export async function getDangerousPhonesForVcard(filter: 'all' | 'teapa' = 'all', limit = 100) {
+  try {
+    const riskCondition =
+      filter === 'teapa'
+        ? or(eq(phoneNumbers.riskLabel, 'teapa'), gte(phoneNumbers.riskScore, 85))
+        : or(
+            eq(phoneNumbers.riskLabel, 'teapa'),
+            eq(phoneNumbers.riskLabel, 'spam'),
+            gte(phoneNumbers.riskScore, 65),
+          );
+
+    return await db
+      .select({
+        phone: phoneNumbers.phone,
+        displayPhone: phoneNumbers.displayPhone,
+        numberType: phoneNumbers.numberType,
+        county: phoneNumbers.county,
+        operator: phoneNumbers.operator,
+        reportCount: phoneNumbers.reportCount,
+        riskScore: phoneNumbers.riskScore,
+        riskLabel: phoneNumbers.riskLabel,
+        lastReportedAt: phoneNumbers.lastReportedAt,
+      })
+      .from(phoneNumbers)
+      .where(and(eq(phoneNumbers.isBlocked, false), gt(phoneNumbers.reportCount, 0), riskCondition))
+      .orderBy(desc(phoneNumbers.riskScore), desc(phoneNumbers.reportCount), desc(phoneNumbers.lastReportedAt))
+      .limit(limit);
+  } catch (error) {
+    console.error('Failed fetching dangerous phones for vCard:', error);
+    return [];
+  }
+}
+
+export async function getPhoneRecordsByCanonicals(canonicals: string[]) {
+  const unique = Array.from(new Set(canonicals.filter(Boolean))).slice(0, 10);
+  if (unique.length === 0) return [];
+  try {
+    return await db
+      .select({
+        phone: phoneNumbers.phone,
+        displayPhone: phoneNumbers.displayPhone,
+        reportCount: phoneNumbers.reportCount,
+        riskScore: phoneNumbers.riskScore,
+        riskLabel: phoneNumbers.riskLabel,
+        isBlocked: phoneNumbers.isBlocked,
+      })
+      .from(phoneNumbers)
+      .where(inArray(phoneNumbers.phone, unique));
+  } catch (error) {
+    console.error('Failed looking up extracted phones:', error);
+    return [];
+  }
+}
+
+export async function getRecentDangerousReportsForAlerts(limit = 80) {
+  try {
+    return await db
+      .select({
+        phone: phoneNumbers.phone,
+        displayPhone: phoneNumbers.displayPhone,
+        riskScore: phoneNumbers.riskScore,
+        riskLabel: phoneNumbers.riskLabel,
+        reportCount: phoneNumbers.reportCount,
+        verdict: reports.verdict,
+        category: reports.category,
+        comment: reports.comment,
+        createdAt: reports.createdAt,
+      })
+      .from(reports)
+      .innerJoin(phoneNumbers, eq(reports.phoneId, phoneNumbers.id))
+      .where(
+        and(
+          eq(reports.status, 'approved'),
+          eq(phoneNumbers.isBlocked, false),
+          or(eq(reports.verdict, 'teapa'), eq(reports.verdict, 'spam')),
+        ),
+      )
+      .orderBy(desc(phoneNumbers.riskScore), desc(reports.createdAt))
+      .limit(limit);
+  } catch (error) {
+    console.error('Failed fetching dangerous reports for alerts hub:', error);
+    return [];
   }
 }

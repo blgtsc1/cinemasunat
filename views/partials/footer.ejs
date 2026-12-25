@@ -1,11 +1,23 @@
     <footer class="mt-auto bg-[#0d1321] border-t border-slate-800/90">
       <div class="max-w-6xl mx-auto px-4 sm:px-6 py-10">
-        <div class="grid grid-cols-1 md:grid-cols-3 gap-8 pb-8 border-b border-slate-800/80">
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-8 pb-8 border-b border-slate-800/80">
           <div>
             <p class="font-display font-bold text-white text-base">CineMaSunat</p>
             <p class="mt-2 text-sm text-slate-400 leading-relaxed max-w-sm">
               Director comunitar din România pentru identificarea apelurilor necunoscute, telemarketingului agresiv și tentativelor de fraudă telefonică.
             </p>
+          </div>
+
+          <div>
+            <p class="text-sm font-semibold text-slate-200">Utilitare anti-spam</p>
+            <ul class="mt-3 space-y-2 text-sm text-slate-400">
+              <li><a href="/blocheaza-spam" class="hover:text-blue-400 transition-colors">Blochează Spam & Țepe (.vcf)</a></li>
+              <li><a href="/verifica-sms" class="hover:text-blue-400 transition-colors">Verificator SMS & Link-uri Țeapă</a></li>
+              <li><a href="/prefixe-internationale" class="hover:text-blue-400 transition-colors">Prefixe internaționale (Wangiri)</a></li>
+              <li><a href="/numere-oficiale" class="hover:text-blue-400 transition-colors">Numere oficiale România</a></li>
+              <li><a href="/alerte-tepe" class="hover:text-blue-400 transition-colors">Alerte țepe telefonice active</a></li>
+              <li><a href="/raporteaza-frauda" class="hover:text-blue-400 transition-colors">Generator sesizare DNSC / GDPR</a></li>
+            </ul>
           </div>
 
           <div>
@@ -169,6 +181,6 @@
     <% if (typeof useLeaflet !== 'undefined' && useLeaflet) { %>
     <script src="/static/vendor/leaflet/leaflet.js" defer></script>
     <% } %>
-    <script src="/static/js/app.js?v=7" defer></script>
+    <script src="/static/js/app.js?v=8" defer></script>
   </body>
 </html>

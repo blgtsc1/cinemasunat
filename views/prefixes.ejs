@@ -16,14 +16,22 @@
         Dicționar complet al prefixelor geografice pentru telefonie fixă (02xx / 03xx), al rețelelor de telefonie mobilă (07xx) și al numerelor non-geografice (037x, 0800, 0900).
       </p>
 
-      <div class="mt-6 max-w-md">
-        <label for="prefix-filter" class="sr-only">Filtrează după județ, prefix sau operator</label>
-        <input
-          id="prefix-filter"
-          type="search"
-          placeholder="Filtrează după județ, prefix sau operator (ex: Cluj, 0264, Digi)..."
-          class="w-full h-11 px-4 rounded-lg border border-slate-700 bg-[#090d16] text-sm text-white placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-        />
+      <div class="mt-6 flex flex-col sm:flex-row sm:items-center gap-3">
+        <div class="max-w-md flex-1">
+          <label for="prefix-filter" class="sr-only">Filtrează după județ, prefix sau operator</label>
+          <input
+            id="prefix-filter"
+            type="search"
+            placeholder="Filtrează după județ, prefix sau operator (ex: Cluj, 0264, Digi)..."
+            class="w-full h-11 px-4 rounded-lg border border-slate-700 bg-[#090d16] text-sm text-white placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+          />
+        </div>
+        <a
+          href="/prefixe-internationale"
+          class="inline-flex items-center justify-center h-11 px-4 rounded-lg border border-blue-700/70 bg-blue-950/60 hover:bg-blue-900/70 text-xs sm:text-sm font-semibold text-blue-200 whitespace-nowrap transition-colors"
+        >
+          Apel din străinătate (+44, +49, +31)? Vezi Prefixe Internaționale &rarr;
+        </a>
       </div>
     </div>
   </section>

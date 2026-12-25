@@ -445,4 +445,382 @@
       }
     }
   });
+
+  // ============================================================
+  // Header "Utilitare" Dropdown Menu (Desktop)
+  // ============================================================
+  var utilBtn = document.getElementById('util-menu-btn');
+  var utilPanel = document.getElementById('util-menu-panel');
+  if (utilBtn && utilPanel) {
+    utilBtn.addEventListener('click', function (e) {
+      e.stopPropagation();
+      var open = utilBtn.getAttribute('aria-expanded') === 'true';
+      utilBtn.setAttribute('aria-expanded', String(!open));
+      utilPanel.classList.toggle('hidden');
+    });
+    document.addEventListener('click', function (e) {
+      if (!utilPanel.classList.contains('hidden') && !utilPanel.contains(e.target) && e.target !== utilBtn) {
+        utilPanel.classList.add('hidden');
+        utilBtn.setAttribute('aria-expanded', 'false');
+      }
+    });
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape' && !utilPanel.classList.contains('hidden')) {
+        utilPanel.classList.add('hidden');
+        utilBtn.setAttribute('aria-expanded', 'false');
+      }
+    });
+  }
+
+  // ============================================================
+  // International Prefixes Filter (/prefixe-internationale)
+  // ============================================================
+  var intlFilter = document.getElementById('intl-filter');
+  if (intlFilter) {
+    intlFilter.addEventListener('input', function () {
+      var q = intlFilter.value.trim().toLowerCase();
+      var cards = document.querySelectorAll('[data-intl-card]');
+      cards.forEach(function (card) {
+        var hay = card.getAttribute('data-intl-card') || '';
+        card.style.display = !q || hay.indexOf(q) !== -1 ? '' : 'none';
+      });
+    });
+  }
+
+  // ============================================================
+  // Official Numbers Search & Category Filter (/numere-oficiale)
+  // ============================================================
+  var officialFilter = document.getElementById('official-filter');
+  var officialCatBtns = document.querySelectorAll('[data-official-cat]');
+  if (officialFilter || officialCatBtns.length > 0) {
+    var activeOfficialCat = 'all';
+    var applyOfficialFilters = function () {
+      var q = officialFilter ? officialFilter.value.trim().toLowerCase() : '';
+      var cards = document.querySelectorAll('[data-official-card]');
+      cards.forEach(function (card) {
+        var hay = card.getAttribute('data-official-card') || '';
+        var cat = card.getAttribute('data-official-category') || '';
+        var matchCat = activeOfficialCat === 'all' || cat === activeOfficialCat;
+        var matchQuery = !q || hay.indexOf(q) !== -1;
+        card.style.display = matchCat && matchQuery ? '' : 'none';
+      });
+    };
+
+    if (officialFilter) {
+      officialFilter.addEventListener('input', applyOfficialFilters);
+    }
+    officialCatBtns.forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        activeOfficialCat = btn.getAttribute('data-official-cat') || 'all';
+        officialCatBtns.forEach(function (b) {
+          var isSel = b === btn;
+          b.className = isSel
+            ? 'px-3.5 py-2 rounded-lg text-xs font-semibold bg-blue-600 text-white cursor-pointer'
+            : 'px-3.5 py-2 rounded-lg text-xs font-semibold border border-slate-700 bg-slate-900 text-slate-300 hover:bg-slate-800 cursor-pointer';
+        });
+        applyOfficialFilters();
+      });
+    });
+  }
+
+  // ============================================================
+  // SMS / WhatsApp / Link Scam Analyzer (/verifica-sms)
+  // ============================================================
+  var smsForm = document.getElementById('sms-analyzer-form');
+  var smsInput = document.getElementById('sms-input');
+  var smsCharCount = document.getElementById('sms-char-count');
+  var smsErrorBox = document.getElementById('sms-error-box');
+  var smsResultBox = document.getElementById('sms-result-box');
+  var smsSubmitBtn = document.getElementById('sms-submit-btn');
+  var smsClearBtn = document.getElementById('sms-clear-btn');
+
+  if (smsForm && smsInput && smsResultBox) {
+    var updateSmsCount = function () {
+      if (smsCharCount) smsCharCount.textContent = smsInput.value.length + ' / 2000';
+    };
+    smsInput.addEventListener('input', updateSmsCount);
+    updateSmsCount();
+
+    var renderSmsResult = function (data) {
+      var bannerClasses =
+        data.level === 'critic'
+          ? 'border-red-700/80 bg-red-950/60 text-red-100'
+          : data.level === 'ridicat'
+            ? 'border-orange-700/80 bg-orange-950/60 text-orange-100'
+            : data.level === 'mediu'
+              ? 'border-amber-700/80 bg-amber-950/50 text-amber-100'
+              : 'border-emerald-700/80 bg-emerald-950/50 text-emerald-100';
+      var barColor =
+        data.level === 'critic'
+          ? 'bg-red-500'
+          : data.level === 'ridicat'
+            ? 'bg-orange-500'
+            : data.level === 'mediu'
+              ? 'bg-amber-400'
+              : 'bg-emerald-500';
+
+      var html =
+        '<div class="rounded-2xl border p-6 ' +
+        bannerClasses +
+        '">' +
+        '<div class="flex flex-wrap items-center justify-between gap-3">' +
+        '<h2 class="text-lg font-extrabold text-white">' +
+        escapeHtml(data.verdictTitle) +
+        '</h2>' +
+        '<span class="font-mono-num text-xl font-extrabold text-white">' +
+        escapeHtml(String(data.score)) +
+        '% risc</span>' +
+        '</div>' +
+        '<div class="mt-3 h-2 w-full rounded-full bg-black/40 overflow-hidden">' +
+        '<div class="h-full rounded-full ' +
+        barColor +
+        '" style="width:' +
+        Math.max(4, Number(data.score) || 0) +
+        '%"></div></div>' +
+        '<p class="mt-3 text-sm leading-relaxed">' +
+        escapeHtml(data.verdictSummary) +
+        '</p>' +
+        '</div>';
+
+      if (data.signals && data.signals.length > 0) {
+        html +=
+          '<div class="rounded-2xl border border-slate-800 bg-[#111827] p-5 space-y-3">' +
+          '<h3 class="text-sm font-bold text-white">Semnale detectate (' +
+          data.signals.length +
+          ')</h3>';
+        data.signals.forEach(function (sig) {
+          var sBadge =
+            sig.severity === 'critic'
+              ? 'bg-red-950/80 text-red-300 border-red-800/70'
+              : sig.severity === 'ridicat'
+                ? 'bg-orange-950/80 text-orange-300 border-orange-800/70'
+                : 'bg-amber-950/80 text-amber-300 border-amber-800/70';
+          html +=
+            '<div class="rounded-xl border border-slate-800 bg-[#0d1321] p-4">' +
+            '<div class="flex flex-wrap items-center justify-between gap-2">' +
+            '<p class="text-sm font-bold text-white">' +
+            escapeHtml(sig.title) +
+            '</p>' +
+            '<span class="px-2 py-0.5 rounded border text-[11px] font-bold uppercase ' +
+            sBadge +
+            '">' +
+            escapeHtml(sig.severity) +
+            '</span></div>' +
+            '<p class="mt-1.5 text-xs text-slate-300 leading-relaxed">' +
+            escapeHtml(sig.detail) +
+            '</p></div>';
+        });
+        html += '</div>';
+      }
+
+      if (data.phones && data.phones.length > 0) {
+        html +=
+          '<div class="rounded-2xl border border-slate-800 bg-[#111827] p-5 space-y-3">' +
+          '<h3 class="text-sm font-bold text-white">Numere de telefon extrase din mesaj</h3>' +
+          '<div class="grid grid-cols-1 sm:grid-cols-2 gap-3">';
+        data.phones.forEach(function (ph) {
+          html +=
+            '<a href="/numar/' +
+            encodeURIComponent(ph.phone) +
+            '" class="rounded-xl border border-slate-700 bg-[#0d1321] p-3.5 hover:border-blue-500/60 flex items-center justify-between gap-3">' +
+            '<div><p class="font-mono-num text-sm font-bold text-blue-400">' +
+            escapeHtml(ph.displayPhone) +
+            '</p><p class="text-xs text-slate-400">' +
+            escapeHtml(ph.riskTitle) +
+            (ph.reportCount > 0 ? ' · ' + ph.reportCount + ' rap.' : '') +
+            '</p></div><span class="text-xs font-semibold text-blue-400">Verifică &rarr;</span></a>';
+        });
+        html += '</div></div>';
+      }
+
+      if (data.nextSteps && data.nextSteps.length > 0) {
+        html +=
+          '<div class="rounded-2xl border border-slate-800 bg-[#111827] p-5">' +
+          '<h3 class="text-sm font-bold text-white">Ce îți recomandăm să faci acum</h3>' +
+          '<ul class="mt-2.5 space-y-2 text-xs sm:text-sm text-slate-300 list-disc list-inside leading-relaxed">';
+        data.nextSteps.forEach(function (st) {
+          html += '<li>' + escapeHtml(st) + '</li>';
+        });
+        html += '</ul></div>';
+      }
+
+      smsResultBox.innerHTML = html;
+      smsResultBox.classList.remove('hidden');
+    };
+
+    var runSmsAnalysis = function () {
+      var textVal = smsInput.value.trim();
+      if (smsErrorBox) smsErrorBox.classList.add('hidden');
+      if (textVal.length < 5) {
+        if (smsErrorBox) {
+          smsErrorBox.textContent = 'Introdu cel puțin 5 caractere pentru analiză.';
+          smsErrorBox.classList.remove('hidden');
+        }
+        return;
+      }
+      if (smsSubmitBtn) {
+        smsSubmitBtn.disabled = true;
+        smsSubmitBtn.textContent = 'Se analizează...';
+      }
+
+      fetch('/api/analyze-sms', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-Requested-With': 'XMLHttpRequest',
+        },
+        body: JSON.stringify({ text: textVal }),
+      })
+        .then(function (r) {
+          return r.json().then(function (d) {
+            return { ok: r.ok, data: d };
+          });
+        })
+        .then(function (res) {
+          if (!res.ok) {
+            if (smsErrorBox) {
+              smsErrorBox.textContent = (res.data && res.data.error) || 'Eroare la analiza mesajului.';
+              smsErrorBox.classList.remove('hidden');
+            }
+            return;
+          }
+          renderSmsResult(res.data);
+        })
+        .catch(function () {
+          if (smsErrorBox) {
+            smsErrorBox.textContent = 'Eroare de conexiune. Încearcă din nou.';
+            smsErrorBox.classList.remove('hidden');
+          }
+        })
+        .finally(function () {
+          if (smsSubmitBtn) {
+            smsSubmitBtn.disabled = false;
+            smsSubmitBtn.textContent = 'Analizează mesajul acum';
+          }
+        });
+    };
+
+    smsForm.addEventListener('submit', function (e) {
+      e.preventDefault();
+      runSmsAnalysis();
+    });
+
+    if (smsClearBtn) {
+      smsClearBtn.addEventListener('click', function () {
+        smsInput.value = '';
+        updateSmsCount();
+        smsResultBox.classList.add('hidden');
+        smsResultBox.innerHTML = '';
+        if (smsErrorBox) smsErrorBox.classList.add('hidden');
+        smsInput.focus();
+      });
+    }
+
+    document.querySelectorAll('[data-sms-demo]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        smsInput.value = btn.getAttribute('data-sms-demo') || '';
+        updateSmsCount();
+        runSmsAnalysis();
+      });
+    });
+  }
+
+  // ============================================================
+  // Client-Side Fraud / GDPR Complaint Generator (/raporteaza-frauda)
+  // ============================================================
+  var fraudForm = document.getElementById('fraud-report-form');
+  var fraudOutput = document.getElementById('fr-output');
+  if (fraudForm && fraudOutput) {
+    var frAuthority = document.getElementById('fr-authority');
+    var frPhone = document.getElementById('fr-phone');
+    var frDate = document.getElementById('fr-date');
+    var frChannel = document.getElementById('fr-channel');
+    var frScenario = document.getElementById('fr-scenario');
+    var frDetails = document.getElementById('fr-details');
+    var frCopyBtn = document.getElementById('fr-copy-btn');
+    var frDownloadBtn = document.getElementById('fr-download-btn');
+
+    var buildFraudTemplate = function () {
+      var auth = frAuthority ? frAuthority.value : 'dnsc';
+      var phone = (frPhone && frPhone.value.trim()) || '[Introdu numărul apelant / expeditor]';
+      var dt = (frDate && frDate.value.trim()) || new Date().toLocaleString('ro-RO');
+      var chan = frChannel ? frChannel.value : 'Apel telefonic';
+      var scen = frScenario ? frScenario.value : 'Tentativă de fraudă';
+      var det =
+        (frDetails && frDetails.value.trim()) ||
+        '[Descrie pe scurt ce a solicitat apelantul, eventualele link-uri sau mesaje primite și dacă au fost divulgate date.]';
+
+      var header = '';
+      var requestLine = '';
+      if (auth === 'dnsc') {
+        header = 'Către: Directoratul Național de Securitate Cibernetică (DNSC – 1911)\nSubiect: Sesizare incident cibernetic / tentativă de phishing';
+        requestLine = 'Vă rog să analizați incidentul și să includeți numărul / link-urile raportate în alertele și mecanismele de protecție ale DNSC.';
+      } else if (auth === 'politie') {
+        header = 'Către: Poliția Română – Unitatea Teritorială Competentă\nSubiect: Sesizare privind tentativă de înșelăciune / fraudă informatică';
+        requestLine = 'Solicit efectuarea verificărilor legale în vederea identificării autorilor și dispunerea măsurilor legale. Anexez capturi de ecran relevante (istoric apeluri / mesaje).';
+      } else if (auth === 'anspdcp') {
+        header = 'Către: Autoritatea Națională de Supraveghere a Prelucrării Datelor cu Caracter Personal (ANSPDCP)\nSubiect: Plângere privind apeluri comerciale nesolicitate fără consimțământ (GDPR)';
+        requestLine = 'Precizez că nu mi-am exprimat consimțământul pentru prelucrarea numărului meu de telefon în scop de marketing direct. Solicit verificarea legalității prelucrării datelor conform Regulamentului (UE) 2016/679 (GDPR).';
+      } else {
+        header = 'Către: Serviciul Relații Clienți / Echipa Anti-Abuz a Operatorului Telecom\nSubiect: Sesizare abuz telefonic / apeluri frauduloase sau spam';
+        requestLine = 'Vă solicit verificarea și luarea măsurilor tehnice de limitare/blocare a traficului abuziv provenit de la numărul indicat mai sus.';
+      }
+
+      fraudOutput.value =
+        header +
+        '\n\nBună ziua,\n\n' +
+        'Subsemnatul(a) [Nume și Prenume], domiciliat(ă) în [Localitate, Județ], tel. [Numărul tău], email [Emailul tău], vă transmit prezenta sesizare privind următorul incident:\n\n' +
+        '- Număr apelant / expeditor: ' + phone + '\n' +
+        '- Data și ora incidentului: ' + dt + '\n' +
+        '- Canal: ' + chan + '\n' +
+        '- Tip incident: ' + scen + '\n\n' +
+        'Descrierea faptelor:\n' +
+        det +
+        '\n\n' +
+        requestLine +
+        '\n\nDovezi atașate: capturi de ecran cu jurnalul de apeluri / SMS / mesaje.\n\n' +
+        'Cu stimă,\n[Nume și Prenume]\nData: ' +
+        new Date().toLocaleDateString('ro-RO');
+    };
+
+    fraudForm.addEventListener('submit', function (e) {
+      e.preventDefault();
+      buildFraudTemplate();
+    });
+    [frAuthority, frPhone, frDate, frChannel, frScenario, frDetails].forEach(function (el) {
+      if (el) el.addEventListener('input', buildFraudTemplate);
+      if (el) el.addEventListener('change', buildFraudTemplate);
+    });
+    buildFraudTemplate();
+
+    if (frCopyBtn) {
+      frCopyBtn.addEventListener('click', function () {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(fraudOutput.value).then(function () {
+            var old = frCopyBtn.textContent;
+            frCopyBtn.textContent = 'Copiat!';
+            setTimeout(function () {
+              frCopyBtn.textContent = old;
+            }, 1800);
+          }).catch(function () {});
+        }
+      });
+    }
+
+    if (frDownloadBtn) {
+      frDownloadBtn.addEventListener('click', function () {
+        var blob = new Blob([fraudOutput.value], { type: 'text/plain;charset=utf-8' });
+        var url = URL.createObjectURL(blob);
+        var a = document.createElement('a');
+        a.href = url;
+        a.download = 'sesizare-frauda-cinemasunat.txt';
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(function () {
+          URL.revokeObjectURL(url);
+        }, 1000);
+      });
+    }
+  }
 })();
