@@ -1,22 +1,159 @@
+  </div>
+
+  <!-- Persistent Right Sidebar: Admin-Managed Ads + Live BNR / Weather / Community Widgets -->
+  <aside
+    aria-label="Reclame și informații rapide"
+    class="w-full xl:w-[310px] xl:shrink-0 border-t xl:border-t-0 xl:border-l border-slate-800/80 bg-[#070d1b]/70"
+  >
+    <div class="xl:sticky xl:top-[116px] p-4 space-y-4">
+      <% const sbTheme = {
+        blue: { card: 'border-blue-500/45 bg-blue-950/35', btn: 'bg-blue-600 hover:bg-blue-500 text-white', badge: 'bg-blue-500/20 text-blue-300' },
+        emerald: { card: 'border-emerald-500/45 bg-emerald-950/35', btn: 'bg-emerald-600 hover:bg-emerald-500 text-white', badge: 'bg-emerald-500/20 text-emerald-300' },
+        amber: { card: 'border-amber-500/45 bg-amber-950/35', btn: 'bg-amber-500 hover:bg-amber-400 text-slate-950', badge: 'bg-amber-500/20 text-amber-300' },
+        rose: { card: 'border-rose-500/45 bg-rose-950/35', btn: 'bg-rose-600 hover:bg-rose-500 text-white', badge: 'bg-rose-500/20 text-rose-300' },
+        purple: { card: 'border-purple-500/45 bg-purple-950/35', btn: 'bg-purple-600 hover:bg-purple-500 text-white', badge: 'bg-purple-500/20 text-purple-300' }
+      }; %>
+
+      <!-- 1. Admin-Managed Right Sidebar Ads -->
+      <% const sidebarAds = (typeof siteAds !== 'undefined' && Array.isArray(siteAds.sidebarRight)) ? siteAds.sidebarRight : []; %>
+      <% if (sidebarAds.length > 0) { %>
+        <div class="space-y-3">
+          <% sidebarAds.forEach(function (ad) { const t = sbTheme[ad.accentColor] || sbTheme.blue; %>
+          <div data-ad-box="<%= ad.id %>" class="rounded-2xl border p-4 shadow-lg shadow-black/40 <%= t.card %>">
+            <div class="flex items-center justify-between gap-2">
+              <span class="px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider <%= t.badge %>">Publicitate</span>
+              <% if (ad.dismissible) { %>
+              <button
+                type="button"
+                data-dismiss-ad="<%= ad.id %>"
+                aria-label="Închide reclama"
+                class="w-6 h-6 rounded-md text-slate-400 hover:text-white hover:bg-white/10 flex items-center justify-center text-sm leading-none cursor-pointer"
+              >&times;</button>
+              <% } %>
+            </div>
+            <% if (ad.imageUrl) { %>
+            <a
+              href="<%= ad.targetUrl %>"
+              data-ad-click="<%= ad.id %>"
+              <%= /^https?:\/\//i.test(ad.targetUrl) ? 'target="_blank" rel="noopener noreferrer sponsored"' : '' %>
+              class="block mt-2.5 overflow-hidden rounded-xl border border-white/10"
+            >
+              <img src="<%= ad.imageUrl %>" alt="<%= ad.title %>" class="w-full max-h-60 object-cover" loading="lazy" />
+            </a>
+            <% } %>
+            <p class="mt-2.5 text-sm font-bold text-white leading-snug"><%= ad.title %></p>
+            <% if (ad.bodyText) { %>
+            <p class="mt-1 text-xs text-slate-300 leading-relaxed"><%= ad.bodyText %></p>
+            <% } %>
+            <a
+              href="<%= ad.targetUrl %>"
+              data-ad-click="<%= ad.id %>"
+              <%= /^https?:\/\//i.test(ad.targetUrl) ? 'target="_blank" rel="noopener noreferrer sponsored"' : '' %>
+              class="mt-3 w-full inline-flex items-center justify-center px-3 py-2 rounded-lg text-xs font-bold transition-colors <%= t.btn %>"
+            >
+              <%= ad.ctaText %> &rarr;
+            </a>
+          </div>
+          <% }) %>
+        </div>
+      <% } else { %>
+        <div class="rounded-2xl border border-dashed border-slate-700/90 bg-slate-900/40 p-4 text-center">
+          <p class="text-[10px] font-bold uppercase tracking-widest text-slate-500">Spațiu Publicitar</p>
+          <p class="mt-1.5 text-xs font-semibold text-slate-300">Reclamă / Partener Disponibil</p>
+          <p class="mt-1 text-[11px] text-slate-500 leading-relaxed">
+            Poți publica bannere sau anunțuri aici din <a href="/admin" class="text-cyan-400 hover:underline">Panoul Admin</a> → Reclame → <em>Sidebar dreapta</em>.
+          </p>
+        </div>
+      <% } %>
+
+      <!-- 2. Mini-Widget Curs BNR -->
+      <% if (typeof sidebarQuickFx !== 'undefined' && sidebarQuickFx && sidebarQuickFx.items && sidebarQuickFx.items.length > 0) { %>
+      <div class="cms-card rounded-2xl p-4">
+        <div class="flex items-center justify-between gap-2 pb-2.5 border-b border-slate-800">
+          <p class="text-xs font-bold uppercase tracking-wider text-amber-300">Curs BNR Azi</p>
+          <span class="font-mono-num text-[10px] text-slate-500"><%= sidebarQuickFx.publishedDate %></span>
+        </div>
+        <div class="mt-2.5 space-y-2">
+          <% sidebarQuickFx.items.forEach(function (fx) { %>
+          <div class="flex items-center justify-between text-xs">
+            <span class="font-semibold text-slate-200"><%= fx.code === 'XAU' ? 'Aur (g)' : fx.code %></span>
+            <div class="flex items-center gap-2 font-mono-num">
+              <span class="font-bold text-white"><%= Number(fx.value).toFixed(4) %></span>
+              <span class="text-[10px] font-semibold <%= fx.delta > 0 ? 'text-emerald-400' : fx.delta < 0 ? 'text-red-400' : 'text-slate-500' %>">
+                <%= fx.delta > 0 ? '+' : '' %><%= Number(fx.delta).toFixed(4) %>
+              </span>
+            </div>
+          </div>
+          <% }) %>
+        </div>
+        <a href="/curs-valutar" class="mt-3 block text-center py-1.5 rounded-lg bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/30 text-[11px] font-semibold text-amber-200 transition-colors">
+          Convertor &amp; toate valutele &rarr;
+        </a>
+      </div>
+      <% } %>
+
+      <!-- 3. Mini-Widget Vremea RO -->
+      <% if (typeof sidebarQuickWeather !== 'undefined' && sidebarQuickWeather) { %>
+      <div class="cms-card rounded-2xl p-4">
+        <div class="flex items-center justify-between gap-2 pb-2 border-b border-slate-800">
+          <p class="text-xs font-bold uppercase tracking-wider text-sky-300">Vremea Acum</p>
+          <span class="text-[10px] text-slate-500"><%= sidebarQuickWeather.city %></span>
+        </div>
+        <div class="mt-2.5 flex items-center justify-between gap-3">
+          <div>
+            <p class="font-mono-num text-2xl font-extrabold text-white leading-none"><%= sidebarQuickWeather.temperature %>&deg;C</p>
+            <p class="mt-1 text-xs <%= sidebarQuickWeather.condition.accentClass %>"><%= sidebarQuickWeather.condition.label %></p>
+          </div>
+          <div class="text-right text-[11px] text-slate-400 font-mono-num">
+            <p>Min <%= sidebarQuickWeather.tempMin %>&deg; / Max <%= sidebarQuickWeather.tempMax %>&deg;</p>
+            <p class="mt-0.5">Vânt <%= sidebarQuickWeather.windSpeed %> km/h</p>
+          </div>
+        </div>
+        <a href="/vremea" class="mt-3 block text-center py-1.5 rounded-lg bg-sky-500/10 hover:bg-sky-500/20 border border-sky-500/30 text-[11px] font-semibold text-sky-200 transition-colors">
+          Vremea în 41 orașe RO &rarr;
+        </a>
+      </div>
+      <% } %>
+
+      <!-- 4. Quick Community Card -->
+      <div class="cms-card rounded-2xl p-4">
+        <p class="text-xs font-bold uppercase tracking-wider text-emerald-300">Comunitate Live</p>
+        <p class="mt-1 text-xs text-slate-400 leading-relaxed">
+          Discută instant despre apeluri necunoscute sau cere ajutor pe forum.
+        </p>
+        <div class="mt-3 grid grid-cols-2 gap-2">
+          <a href="/chat" class="inline-flex items-center justify-center gap-1.5 py-2 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/40 text-xs font-bold text-emerald-200 transition-colors">
+            <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" aria-hidden="true"></span>
+            Chat Live
+          </a>
+          <a href="/forum" class="inline-flex items-center justify-center py-2 rounded-lg bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-500/40 text-xs font-bold text-cyan-200 transition-colors">
+            Forum Q&amp;A
+          </a>
+        </div>
+      </div>
+    </div>
+  </aside>
+</div>
+
     <footer class="mt-auto bg-[#070c18] border-t border-slate-800/90">
-      <div class="max-w-6xl mx-auto px-4 sm:px-6 py-10">
+      <div class="max-w-[1480px] mx-auto px-4 sm:px-6 py-10">
         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-8 pb-8 border-b border-slate-800/80">
           <div>
             <p class="font-display font-bold text-white text-base">CineMaSunat</p>
             <p class="mt-2 text-sm text-slate-400 leading-relaxed max-w-sm">
-              Director comunitar din România pentru identificarea apelurilor necunoscute, telemarketingului agresiv și tentativelor de fraudă telefonică.
+              Director comunitar din România pentru identificarea apelurilor necunoscute, forum, chat live, vremea și cursul valutar oficial BNR.
             </p>
           </div>
 
           <div>
-            <p class="text-sm font-semibold text-slate-200">Utilitare anti-spam</p>
+            <p class="text-sm font-semibold text-slate-200">Comunitate &amp; Utilitare</p>
             <ul class="mt-3 space-y-2 text-sm text-slate-400">
-              <li><a href="/blocheaza-spam" class="hover:text-blue-400 transition-colors">Blochează Spam & Țepe (.vcf)</a></li>
-              <li><a href="/verifica-sms" class="hover:text-blue-400 transition-colors">Verificator SMS & Link-uri Țeapă</a></li>
-              <li><a href="/prefixe-internationale" class="hover:text-blue-400 transition-colors">Prefixe internaționale (Wangiri)</a></li>
-              <li><a href="/numere-oficiale" class="hover:text-blue-400 transition-colors">Numere oficiale România</a></li>
-              <li><a href="/alerte-tepe" class="hover:text-blue-400 transition-colors">Alerte țepe telefonice active</a></li>
-              <li><a href="/raporteaza-frauda" class="hover:text-blue-400 transition-colors">Generator sesizare DNSC / GDPR</a></li>
+              <li><a href="/chat" class="hover:text-emerald-400 transition-colors">Chat Live Comunitate</a></li>
+              <li><a href="/forum" class="hover:text-cyan-400 transition-colors">Forum Întrebări &amp; Răspunsuri</a></li>
+              <li><a href="/vremea" class="hover:text-sky-400 transition-colors">Vremea în România (41 orașe)</a></li>
+              <li><a href="/curs-valutar" class="hover:text-amber-400 transition-colors">Curs Valutar BNR &amp; Convertor</a></li>
+              <li><a href="/blocheaza-spam" class="hover:text-blue-400 transition-colors">Blochează Spam &amp; Țepe (.vcf)</a></li>
+              <li><a href="/verifica-sms" class="hover:text-blue-400 transition-colors">Verificator SMS &amp; Link-uri Țeapă</a></li>
             </ul>
           </div>
 
@@ -26,7 +163,9 @@
               <li><a href="/locator" class="hover:text-blue-400 transition-colors">Locator număr pe harta României</a></li>
               <li><a href="/top-spam" class="hover:text-blue-400 transition-colors">Top numere spam azi</a></li>
               <li><a href="/recente" class="hover:text-blue-400 transition-colors">Ultimele raportări ale comunității</a></li>
-              <li><a href="/prefixe" class="hover:text-blue-400 transition-colors">Listă prefixe județe și operatori RO</a></li>
+              <li><a href="/prefixe-internationale" class="hover:text-blue-400 transition-colors">Prefixe internaționale (Wangiri)</a></li>
+              <li><a href="/numere-oficiale" class="hover:text-blue-400 transition-colors">Numere oficiale România</a></li>
+              <li><a href="/alerte-tepe" class="hover:text-blue-400 transition-colors">Alerte țepe telefonice active</a></li>
               <li><a href="/sitemap.xml" class="hover:text-blue-400 transition-colors">Sitemap XML</a></li>
               <li><a href="/rss.xml" class="hover:text-blue-400 transition-colors">Flux RSS 2.0</a></li>
               <li><a href="/llms.txt" class="hover:text-blue-400 transition-colors">AI Index (llms.txt)</a></li>
@@ -39,13 +178,13 @@
           </div>
 
           <div>
-            <p class="text-sm font-semibold text-slate-200">Confidențialitate, GDPR & Open-Source</p>
+            <p class="text-sm font-semibold text-slate-200">Confidențialitate, GDPR &amp; Open-Source</p>
             <ul class="mt-3 space-y-2 text-sm text-slate-400">
               <li><a href="/sterge-numar" class="hover:text-blue-400 transition-colors">Solicită ștergerea unui număr personal (GDPR)</a></li>
-              <li><a href="/admin" class="hover:text-blue-400 transition-colors">Panou moderare</a></li>
+              <li><a href="/raporteaza-frauda" class="hover:text-blue-400 transition-colors">Generator sesizare DNSC / GDPR</a></li>
+              <li><a href="/admin" class="hover:text-blue-400 transition-colors">Panou moderare &amp; reclame</a></li>
               <li><a href="https://github.com/blgtsc1/cinemasunat" rel="me noopener noreferrer" target="_blank" class="hover:text-blue-400 transition-colors">Cod sursă GitHub</a></li>
               <li><a href="https://huggingface.co/cinemasunat" rel="me noopener noreferrer" target="_blank" class="hover:text-blue-400 transition-colors">Hugging Face Organization</a></li>
-              <li><a href="https://huggingface.co/spaces/cinemasunat/cinemasunat" rel="me noopener noreferrer" target="_blank" class="hover:text-blue-400 transition-colors">Hugging Face Space</a></li>
               <li><a href="https://deepwiki.com/blgtsc1/cinemasunat" rel="noopener noreferrer" target="_blank" class="hover:text-blue-400 transition-colors">Documentație AI (DeepWiki)</a></li>
             </ul>
             <p class="mt-3 text-xs text-slate-500 leading-relaxed">
@@ -56,7 +195,7 @@
 
         <div class="pt-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 text-xs text-slate-500">
           <p>&copy; <%= new Date().getFullYear() %> CineMaSunat. Serviciu gratuit de verificare numere România.</p>
-          <p>Protecție comunitară anti-spam · Fără cont obligatoriu</p>
+          <p>Protecție comunitară anti-spam · Chat · Forum · Vremea · Curs BNR</p>
         </div>
       </div>
     </footer>
@@ -73,7 +212,7 @@
       <!-- Sticky Bottom Bar Ad -->
       <% (siteAds.stickyBottom || []).forEach(function (ad) { const t = adTheme[ad.accentColor] || adTheme.blue; %>
       <div data-ad-box="<%= ad.id %>" class="fixed bottom-0 inset-x-0 z-40 border-t backdrop-blur-md shadow-2xl <%= t.card %>">
-        <div class="max-w-6xl mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
+        <div class="max-w-[1480px] mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
           <div class="flex items-center gap-3 min-w-0">
             <% if (ad.imageUrl) { %>
             <img src="<%= ad.imageUrl %>" alt="" class="w-9 h-9 rounded-lg object-cover shrink-0 border border-white/10" loading="lazy" />
@@ -181,6 +320,6 @@
     <% if (typeof useLeaflet !== 'undefined' && useLeaflet) { %>
     <script src="/static/vendor/leaflet/leaflet.js" defer></script>
     <% } %>
-    <script src="/static/js/app.js?v=9" defer></script>
+    <script src="/static/js/app.js?v=10" defer></script>
   </body>
 </html>

@@ -1,0 +1,172 @@
+<%- include('partials/head') %>
+<%- include('partials/header') %>
+
+<% function weatherEmoji(icon) {
+  switch (icon) {
+    case 'sun': return '☀️';
+    case 'partly': return '⛅';
+    case 'cloud': return '☁️';
+    case 'fog': return '🌫️';
+    case 'drizzle': return '🌦️';
+    case 'rain': return '🌧️';
+    case 'snow': return '❄️';
+    case 'storm': return '⛈️';
+    default: return '🌤️';
+  }
+} %>
+
+<main class="flex-1">
+  <section class="cms-hero border-b border-slate-800/90">
+    <div class="max-w-5xl mx-auto px-4 sm:px-6 py-8 sm:py-10">
+      <nav aria-label="Breadcrumb" class="text-xs text-slate-400 flex flex-wrap items-center gap-2">
+        <a href="/" class="hover:text-blue-400">Acasă</a>
+        <span aria-hidden="true">/</span>
+        <a href="/vremea" class="hover:text-blue-400">Vremea în România</a>
+        <span aria-hidden="true">/</span>
+        <span class="text-slate-200"><%= cityMeta.city %></span>
+      </nav>
+
+      <div class="mt-4 flex flex-col sm:flex-row sm:items-center justify-between gap-6">
+        <div>
+          <h1 class="font-display text-2xl sm:text-4xl font-extrabold tracking-tight text-white">
+            Vremea <%= cityMeta.city %>
+          </h1>
+          <p class="mt-1 text-sm text-slate-400">
+            Județul <strong class="text-slate-200"><%= cityMeta.county %></strong> · Regiunea <%= cityMeta.region %> · Prefix fix <span class="font-mono-num text-cyan-300"><%= cityMeta.prefixCode %></span>
+          </p>
+          <% if (updatedLabel) { %>
+          <p class="mt-1 text-xs text-slate-500">Actualizat: <%= updatedLabel %></p>
+          <% } %>
+        </div>
+
+        <% if (detail) { %>
+        <div class="flex items-center gap-4 cms-card rounded-2xl px-6 py-4">
+          <span class="text-4xl leading-none" aria-hidden="true"><%= weatherEmoji(detail.current.condition.icon) %></span>
+          <div>
+            <p class="font-mono-num text-4xl font-extrabold text-white leading-none"><%= detail.current.temperature %>&deg;C</p>
+            <p class="mt-1 text-xs font-semibold <%= detail.current.condition.accentClass %>"><%= detail.current.condition.label %></p>
+          </div>
+        </div>
+        <% } %>
+      </div>
+
+      <% if (detail) { %>
+      <div class="mt-6 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 text-xs">
+        <div class="rounded-xl border border-slate-800 bg-[#0b1224]/80 p-3">
+          <p class="text-slate-400">Resimțită</p>
+          <p class="mt-1 font-mono-num text-base font-bold text-white"><%= detail.current.apparentTemperature %>&deg;C</p>
+        </div>
+        <div class="rounded-xl border border-slate-800 bg-[#0b1224]/80 p-3">
+          <p class="text-slate-400">Umiditate</p>
+          <p class="mt-1 font-mono-num text-base font-bold text-white"><%= detail.current.humidity %>%</p>
+        </div>
+        <div class="rounded-xl border border-slate-800 bg-[#0b1224]/80 p-3">
+          <p class="text-slate-400">Vânt</p>
+          <p class="mt-1 font-mono-num text-base font-bold text-white"><%= detail.current.windSpeed %> km/h</p>
+        </div>
+        <div class="rounded-xl border border-slate-800 bg-[#0b1224]/80 p-3">
+          <p class="text-slate-400">Precipitații</p>
+          <p class="mt-1 font-mono-num text-base font-bold text-white"><%= detail.current.precipitation %> mm</p>
+        </div>
+        <div class="rounded-xl border border-slate-800 bg-[#0b1224]/80 p-3">
+          <p class="text-slate-400">Răsărit / Apus</p>
+          <p class="mt-1 font-mono-num text-sm font-bold text-amber-200">
+            <%= detail.daily[0] ? detail.daily[0].sunrise : '—' %> / <%= detail.daily[0] ? detail.daily[0].sunset : '—' %>
+          </p>
+        </div>
+        <div class="rounded-xl border border-slate-800 bg-[#0b1224]/80 p-3">
+          <p class="text-slate-400">Indice UV max</p>
+          <p class="mt-1 font-mono-num text-base font-bold text-white"><%= detail.daily[0] ? detail.daily[0].uvMax : '—' %></p>
+        </div>
+      </div>
+      <% } %>
+    </div>
+  </section>
+
+  <section class="max-w-5xl mx-auto px-4 sm:px-6 py-8 space-y-8">
+    <% if (!detail) { %>
+    <div class="cms-card rounded-2xl p-8 text-center">
+      <p class="text-base font-bold text-white">Nu am putut prelua prognoza meteo pentru <%= cityMeta.city %>.</p>
+      <a href="/vremea" class="mt-3 inline-block text-xs text-sky-400 hover:underline">&larr; Înapoi la toate orașele</a>
+    </div>
+    <% } else { %>
+      <!-- 24h Hourly Forecast -->
+      <div class="cms-card rounded-2xl p-5">
+        <h2 class="font-display text-lg font-bold text-white">Prognoza pe următoarele 24 de ore</h2>
+        <div class="mt-4 flex gap-2.5 overflow-x-auto pb-2 no-scrollbar">
+          <% detail.hourly.forEach(function (h) { %>
+          <div class="shrink-0 w-20 rounded-xl border border-slate-800 bg-[#0b1224]/85 p-3 text-center">
+            <p class="font-mono-num text-xs text-slate-400"><%= h.hourLabel %></p>
+            <p class="mt-2 text-xl leading-none" aria-hidden="true"><%= weatherEmoji(h.condition.icon) %></p>
+            <p class="mt-2 font-mono-num text-sm font-bold text-white"><%= h.temperature %>&deg;</p>
+            <p class="mt-1 font-mono-num text-[10px] text-sky-300">&#128167; <%= h.precipProbability %>%</p>
+          </div>
+          <% }) %>
+        </div>
+      </div>
+
+      <!-- 7-Day Forecast -->
+      <div class="cms-card rounded-2xl p-5">
+        <h2 class="font-display text-lg font-bold text-white">Prognoza pe 7 zile – <%= cityMeta.city %></h2>
+        <div class="mt-4 divide-y divide-slate-800/80">
+          <% const span = Math.max(1, detail.rangeMax - detail.rangeMin); %>
+          <% detail.daily.forEach(function (d) {
+            const leftPct = Math.round(((d.tempMin - detail.rangeMin) / span) * 100);
+            const widthPct = Math.max(12, Math.round(((d.tempMax - d.tempMin) / span) * 100));
+          %>
+          <div class="py-3 flex flex-wrap sm:flex-nowrap items-center justify-between gap-3 text-xs sm:text-sm">
+            <div class="w-32 shrink-0">
+              <p class="font-bold text-white"><%= d.dayName %></p>
+              <p class="text-[11px] text-slate-500"><%= d.dateLabel %></p>
+            </div>
+            <div class="flex items-center gap-2 min-w-[140px]">
+              <span class="text-lg leading-none" aria-hidden="true"><%= weatherEmoji(d.condition.icon) %></span>
+              <span class="text-xs <%= d.condition.accentClass %>"><%= d.condition.label %></span>
+            </div>
+            <div class="hidden md:flex items-center gap-1.5 text-[11px] font-mono-num text-sky-300 w-16 shrink-0">
+              <span>&#128167;</span><span><%= d.precipProbability %>%</span>
+            </div>
+            <div class="flex items-center gap-2.5 flex-1 max-w-[240px]">
+              <span class="font-mono-num text-slate-400 w-8 text-right"><%= d.tempMin %>&deg;</span>
+              <div class="flex-1 h-2 rounded-full bg-slate-800 relative overflow-hidden">
+                <div
+                  class="absolute inset-y-0 rounded-full bg-gradient-to-r from-sky-400 via-amber-300 to-orange-500"
+                  style="left: <%= leftPct %>%; width: <%= Math.min(widthPct, 100 - leftPct) %>%"
+                ></div>
+              </div>
+              <span class="font-mono-num font-bold text-white w-8"><%= d.tempMax %>&deg;</span>
+            </div>
+            <div class="hidden sm:block text-[11px] font-mono-num text-slate-400 w-20 text-right shrink-0">
+              &#128168; <%= d.windMax %> km/h
+            </div>
+          </div>
+          <% }) %>
+        </div>
+      </div>
+
+      <!-- Nearby cities in same region -->
+      <% if (detail.sameRegionCities && detail.sameRegionCities.length > 0) { %>
+      <div class="cms-card rounded-2xl p-5">
+        <h3 class="text-sm font-bold text-white">Alte orașe din <%= cityMeta.region %></h3>
+        <div class="mt-3 flex flex-wrap gap-2">
+          <% detail.sameRegionCities.forEach(function (other) { %>
+          <a
+            href="/vremea/<%= other.slug %>"
+            class="px-3 py-1.5 rounded-lg border border-slate-700 bg-slate-900/80 text-xs font-semibold text-slate-200 hover:border-sky-500/60 hover:text-sky-200"
+          >
+            Vremea <%= other.city %>
+          </a>
+          <% }) %>
+        </div>
+      </div>
+      <% } %>
+    <% } %>
+
+    <div class="flex flex-wrap items-center justify-between gap-3 text-xs pt-2">
+      <a href="/vremea" class="text-sky-400 font-semibold hover:underline">&larr; Toate cele 41 de orașe</a>
+      <a href="/prefixe" class="text-slate-400 hover:text-white">Prefix telefonic <%= cityMeta.county %>: <strong class="font-mono-num text-cyan-300"><%= cityMeta.prefixCode %></strong></a>
+    </div>
+  </section>
+</main>
+
+<%- include('partials/footer') %>

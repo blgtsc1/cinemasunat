@@ -834,4 +834,397 @@
       });
     }
   }
+
+  // ============================================================
+  // Live Chat SSE Client (/chat) – CSP-safe DOM API + phone auto-linking
+  // ============================================================
+  var chatApp = document.getElementById('chat-app');
+  if (chatApp) {
+    var chatRoom = chatApp.getAttribute('data-room') || 'general';
+    var lastChatId = Number(chatApp.getAttribute('data-last-id') || '0') || 0;
+    var chatViewport = document.getElementById('chat-messages');
+    var chatForm = document.getElementById('chat-form');
+    var chatAuthor = document.getElementById('chat-author');
+    var chatMsgInput = document.getElementById('chat-message');
+    var chatCounter = document.getElementById('chat-counter');
+    var chatError = document.getElementById('chat-error');
+    var chatSubmit = document.getElementById('chat-submit');
+    var chatStatusText = document.getElementById('chat-status-text');
+    var chatStatusBadge = document.getElementById('chat-status-badge');
+    var chatOnlineEl = document.getElementById('chat-online-count');
+
+    var PHONE_AUTO_RE = /((?:\+40|0040|0)[\s.\-]?[237]\d{2}[\s.\-]?\d{3}[\s.\-]?\d{3}|\b0[237]\d{8}\b)/g;
+
+    function normalizeRoQuick(raw) {
+      var d = String(raw || '').replace(/\D+/g, '');
+      if (d.indexOf('0040') === 0 && d.length === 13) d = '0' + d.slice(4);
+      else if (d.indexOf('40') === 0 && d.length === 11) d = '0' + d.slice(2);
+      if (d.length === 10 && d.charAt(0) === '0' && (d.charAt(1) === '2' || d.charAt(1) === '3' || d.charAt(1) === '7')) {
+        return d;
+      }
+      return null;
+    }
+
+    function appendLinkedText(targetEl, rawText) {
+      var text = String(rawText || '');
+      targetEl.textContent = '';
+      var lastIdx = 0;
+      PHONE_AUTO_RE.lastIndex = 0;
+      var match;
+      while ((match = PHONE_AUTO_RE.exec(text)) !== null) {
+        if (match.index > lastIdx) {
+          targetEl.appendChild(document.createTextNode(text.slice(lastIdx, match.index)));
+        }
+        var canon = normalizeRoQuick(match[0]);
+        if (canon) {
+          var link = document.createElement('a');
+          link.href = '/numar/' + canon;
+          link.textContent = match[0];
+          link.className = 'font-mono-num text-cyan-300 underline decoration-cyan-500/50 hover:text-cyan-200';
+          targetEl.appendChild(link);
+        } else {
+          targetEl.appendChild(document.createTextNode(match[0]));
+        }
+        lastIdx = PHONE_AUTO_RE.lastIndex;
+      }
+      if (lastIdx < text.length) {
+        targetEl.appendChild(document.createTextNode(text.slice(lastIdx)));
+      }
+    }
+
+    // Auto-link initial server-rendered chat messages safely
+    if (chatViewport) {
+      var initialTexts = chatViewport.querySelectorAll('[data-chat-text]');
+      initialTexts.forEach(function (el) {
+        appendLinkedText(el, el.textContent || '');
+      });
+      chatViewport.scrollTop = chatViewport.scrollHeight;
+    }
+
+    // Restore saved nickname from localStorage
+    if (chatAuthor) {
+      try {
+        var savedNick = localStorage.getItem('cms_chat_nick');
+        if (savedNick) chatAuthor.value = savedNick;
+      } catch (e) {}
+    }
+
+    if (chatMsgInput && chatCounter) {
+      var updateChatCount = function () {
+        chatCounter.textContent = chatMsgInput.value.length + ' / 320';
+      };
+      chatMsgInput.addEventListener('input', updateChatCount);
+      updateChatCount();
+    }
+
+    function setChatError(msg) {
+      if (!chatError) return;
+      if (!msg) {
+        chatError.textContent = '';
+        chatError.classList.add('hidden');
+      } else {
+        chatError.textContent = msg;
+        chatError.classList.remove('hidden');
+      }
+    }
+
+    function setChatConnectionState(state) {
+      if (!chatStatusText || !chatStatusBadge) return;
+      if (state === 'live') {
+        chatStatusText.textContent = 'Conectat live';
+        chatStatusBadge.className =
+          'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-emerald-500/40 bg-emerald-950/50 text-emerald-200 font-semibold';
+      } else {
+        chatStatusText.textContent = 'Reconectare…';
+        chatStatusBadge.className =
+          'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-amber-500/40 bg-amber-950/50 text-amber-200 font-semibold';
+      }
+    }
+
+    function formatTimeShort(iso) {
+      try {
+        return new Date(iso).toLocaleTimeString('ro-RO', { hour: '2-digit', minute: '2-digit' });
+      } catch (e) {
+        return '';
+      }
+    }
+
+    function renderChatMessage(msg) {
+      if (!chatViewport || !msg || !msg.id) return;
+      if (chatViewport.querySelector('[data-chat-msg-id="' + msg.id + '"]')) return;
+
+      var emptyState = document.getElementById('chat-empty-state');
+      if (emptyState) emptyState.remove();
+
+      var nearBottom = chatViewport.scrollHeight - chatViewport.scrollTop - chatViewport.clientHeight < 120;
+
+      var article = document.createElement('article');
+      article.setAttribute('data-chat-msg-id', String(msg.id));
+      article.className =
+        'rounded-xl border p-3.5 ' +
+        (msg.isAdmin ? 'border-cyan-500/45 bg-cyan-950/30' : 'border-slate-800 bg-[#0f172a]/85');
+
+      var header = document.createElement('div');
+      header.className = 'flex flex-wrap items-center justify-between gap-2 text-xs';
+
+      var authorWrap = document.createElement('div');
+      authorWrap.className = 'flex items-center gap-2';
+
+      var strong = document.createElement('strong');
+      strong.className = 'font-bold ' + (msg.isAdmin ? 'text-cyan-300' : 'text-white');
+      strong.textContent = msg.authorName || 'Anonim';
+      authorWrap.appendChild(strong);
+
+      if (msg.isAdmin) {
+        var badge = document.createElement('span');
+        badge.className =
+          'px-1.5 py-0.5 rounded bg-cyan-500/20 text-cyan-200 border border-cyan-400/40 text-[10px] font-bold uppercase tracking-wider';
+        badge.textContent = 'Oficial';
+        authorWrap.appendChild(badge);
+      }
+
+      var timeEl = document.createElement('time');
+      timeEl.className = 'font-mono-num text-[11px] text-slate-500';
+      timeEl.textContent = formatTimeShort(msg.createdAt);
+
+      header.appendChild(authorWrap);
+      header.appendChild(timeEl);
+
+      var body = document.createElement('p');
+      body.className = 'mt-1.5 text-sm text-slate-200 leading-relaxed break-words whitespace-pre-wrap';
+      appendLinkedText(body, msg.message || '');
+
+      article.appendChild(header);
+      article.appendChild(body);
+      chatViewport.appendChild(article);
+
+      if (msg.id > lastChatId) lastChatId = msg.id;
+      if (nearBottom) {
+        chatViewport.scrollTop = chatViewport.scrollHeight;
+      }
+    }
+
+    function pollChatMessages() {
+      fetch('/api/chat/messages?room=' + encodeURIComponent(chatRoom) + '&afterId=' + lastChatId)
+        .then(function (r) { return r.ok ? r.json() : null; })
+        .then(function (data) {
+          if (!data || !Array.isArray(data.messages)) return;
+          if (chatOnlineEl && data.onlineCount) chatOnlineEl.textContent = String(data.onlineCount);
+          data.messages.forEach(renderChatMessage);
+        })
+        .catch(function () {});
+    }
+
+    var pollTimer = null;
+    if (window.EventSource) {
+      var es = new EventSource('/api/chat/stream?room=' + encodeURIComponent(chatRoom));
+      es.addEventListener('hello', function (ev) {
+        setChatConnectionState('live');
+        if (pollTimer) {
+          clearInterval(pollTimer);
+          pollTimer = null;
+        }
+        try {
+          var payload = JSON.parse(ev.data || '{}');
+          if (chatOnlineEl && payload.onlineCount) chatOnlineEl.textContent = String(payload.onlineCount);
+        } catch (e) {}
+      });
+      es.addEventListener('message', function (ev) {
+        try {
+          renderChatMessage(JSON.parse(ev.data));
+        } catch (e) {}
+      });
+      es.addEventListener('delete', function (ev) {
+        try {
+          var payload = JSON.parse(ev.data || '{}');
+          if (payload.id && chatViewport) {
+            var target = chatViewport.querySelector('[data-chat-msg-id="' + payload.id + '"]');
+            if (target) target.remove();
+          }
+        } catch (e) {}
+      });
+      es.onerror = function () {
+        setChatConnectionState('reconnecting');
+        if (!pollTimer) {
+          pollTimer = setInterval(pollChatMessages, 8000);
+        }
+      };
+    } else {
+      setChatConnectionState('live');
+      pollTimer = setInterval(pollChatMessages, 6000);
+    }
+
+    if (chatForm) {
+      chatForm.addEventListener('submit', function (e) {
+        e.preventDefault();
+        setChatError('');
+        var authorVal = chatAuthor ? chatAuthor.value.trim() : '';
+        var msgVal = chatMsgInput ? chatMsgInput.value.trim() : '';
+        if (authorVal.length < 2 || msgVal.length < 2) {
+          setChatError('Completează pseudonimul și mesajul (minim 2 caractere).');
+          return;
+        }
+        try {
+          localStorage.setItem('cms_chat_nick', authorVal);
+        } catch (err) {}
+
+        var sigEl = chatForm.querySelector('input[name="_bot_sig"]');
+        var jsEl = chatForm.querySelector('input[name="_bot_js"]');
+        var hpEl = chatForm.querySelector('input[name="website"]');
+
+        if (chatSubmit) chatSubmit.disabled = true;
+        fetch('/api/chat/messages', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            room: chatRoom,
+            authorName: authorVal,
+            message: msgVal,
+            website: hpEl ? hpEl.value : '',
+            _bot_sig: sigEl ? sigEl.value : '',
+            _bot_js: jsEl ? jsEl.value : '',
+          }),
+        })
+          .then(function (r) {
+            return r.json().then(function (d) { return { status: r.status, data: d }; });
+          })
+          .then(function (res) {
+            if (res.status >= 400 || !res.data.ok) {
+              setChatError(res.data.error || 'Nu am putut trimite mesajul.');
+              return;
+            }
+            if (res.data.message) renderChatMessage(res.data.message);
+            if (chatMsgInput) {
+              chatMsgInput.value = '';
+              chatMsgInput.dispatchEvent(new Event('input'));
+              chatMsgInput.focus();
+            }
+            if (chatViewport) chatViewport.scrollTop = chatViewport.scrollHeight;
+          })
+          .catch(function () {
+            setChatError('Eroare de conexiune. Încearcă din nou.');
+          })
+          .finally(function () {
+            if (chatSubmit) chatSubmit.disabled = false;
+          });
+      });
+    }
+  }
+
+  // ============================================================
+  // Forum Reply Helpful Upvote (/forum/:id-:slug)
+  // ============================================================
+  document.addEventListener('click', function (e) {
+    var forumBtn = e.target.closest('[data-forum-helpful-id]');
+    if (!forumBtn) return;
+    e.preventDefault();
+    var replyId = forumBtn.getAttribute('data-forum-helpful-id');
+    if (!replyId || forumBtn.disabled) return;
+    forumBtn.disabled = true;
+
+    fetch('/api/forum/replies/' + encodeURIComponent(replyId) + '/helpful', { method: 'POST' })
+      .then(function (r) { return r.json().then(function (d) { return { status: r.status, data: d }; }); })
+      .then(function (res) {
+        var countEl = forumBtn.querySelector('[data-forum-helpful-count]');
+        if (countEl && typeof res.data.helpfulCount === 'number') {
+          countEl.textContent = String(res.data.helpfulCount);
+        }
+        if (res.status === 200) {
+          forumBtn.classList.add('border-emerald-500/70', 'bg-emerald-950/50', 'text-emerald-300');
+        }
+      })
+      .catch(function () {
+        forumBtn.disabled = false;
+      });
+  });
+
+  // ============================================================
+  // Weather City Filter (/vremea)
+  // ============================================================
+  var weatherFilter = document.getElementById('weather-city-filter');
+  if (weatherFilter) {
+    weatherFilter.addEventListener('input', function () {
+      var q = weatherFilter.value.trim().toLowerCase();
+      var cards = document.querySelectorAll('[data-weather-city]');
+      cards.forEach(function (el) {
+        var hay = el.getAttribute('data-weather-city') || '';
+        el.style.display = !q || hay.indexOf(q) !== -1 ? '' : 'none';
+      });
+    });
+  }
+
+  // ============================================================
+  // Interactive BNR Currency Converter & Table Filter (/curs-valutar)
+  // ============================================================
+  var fxDataEl = document.getElementById('bnr-rates-data');
+  if (fxDataEl) {
+    var fxRates = [];
+    try {
+      fxRates = JSON.parse(fxDataEl.textContent || '[]');
+    } catch (e) {}
+
+    var rateMap = {};
+    fxRates.forEach(function (item) {
+      rateMap[item.code] = Number(item.unitRate) || 1;
+    });
+
+    var fxAmount = document.getElementById('fx-amount');
+    var fxFrom = document.getElementById('fx-from');
+    var fxTo = document.getElementById('fx-to');
+    var fxSwap = document.getElementById('fx-swap');
+    var fxResult = document.getElementById('fx-result');
+    var fxUnitRate = document.getElementById('fx-unit-rate');
+
+    function updateFxConversion() {
+      if (!fxAmount || !fxFrom || !fxTo || !fxResult) return;
+      var amount = parseFloat(fxAmount.value);
+      if (!isFinite(amount) || amount < 0) {
+        fxResult.textContent = '—';
+        if (fxUnitRate) fxUnitRate.textContent = '';
+        return;
+      }
+      var fromCode = fxFrom.value;
+      var toCode = fxTo.value;
+      var fromRon = rateMap[fromCode] || 1;
+      var toRon = rateMap[toCode] || 1;
+      var converted = (amount * fromRon) / toRon;
+      var unit = fromRon / toRon;
+      fxResult.textContent =
+        converted.toLocaleString('ro-RO', { minimumFractionDigits: 2, maximumFractionDigits: 4 }) + ' ' + toCode;
+      if (fxUnitRate) {
+        fxUnitRate.textContent = '1 ' + fromCode + ' = ' + unit.toFixed(4) + ' ' + toCode;
+      }
+    }
+
+    if (fxAmount) fxAmount.addEventListener('input', updateFxConversion);
+    if (fxFrom) fxFrom.addEventListener('change', updateFxConversion);
+    if (fxTo) fxTo.addEventListener('change', updateFxConversion);
+    if (fxSwap && fxFrom && fxTo) {
+      fxSwap.addEventListener('click', function () {
+        var tmp = fxFrom.value;
+        fxFrom.value = fxTo.value;
+        fxTo.value = tmp;
+        updateFxConversion();
+      });
+    }
+    document.querySelectorAll('[data-fx-preset]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        if (!fxAmount) return;
+        fxAmount.value = btn.getAttribute('data-fx-preset') || '100';
+        updateFxConversion();
+      });
+    });
+    updateFxConversion();
+  }
+
+  var fxFilter = document.getElementById('fx-filter');
+  if (fxFilter) {
+    fxFilter.addEventListener('input', function () {
+      var q = fxFilter.value.trim().toLowerCase();
+      document.querySelectorAll('[data-fx-row]').forEach(function (row) {
+        var hay = row.getAttribute('data-fx-row') || '';
+        row.style.display = !q || hay.indexOf(q) !== -1 ? '' : 'none';
+      });
+    });
+  }
 })();

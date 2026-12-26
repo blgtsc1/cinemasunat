@@ -1,0 +1,169 @@
+<%- include('partials/head') %>
+<%- include('partials/header') %>
+
+<main class="flex-1">
+  <section class="cms-hero border-b border-slate-800/90">
+    <div class="max-w-4xl mx-auto px-4 sm:px-6 py-8 sm:py-10">
+      <nav aria-label="Breadcrumb" class="text-xs text-slate-400 flex flex-wrap items-center gap-2">
+        <a href="/" class="hover:text-blue-400">Acasă</a>
+        <span aria-hidden="true">/</span>
+        <a href="/forum" class="hover:text-blue-400">Forum Q&amp;A</a>
+        <span aria-hidden="true">/</span>
+        <a href="/forum?categorie=<%= topic.categoryInfo.id %>" class="hover:text-blue-400"><%= topic.categoryInfo.label %></a>
+      </nav>
+
+      <div class="mt-4 flex flex-wrap items-center gap-2 text-[11px]">
+        <span class="px-2.5 py-0.5 rounded-md border font-semibold <%= topic.categoryInfo.badgeClass %>">
+          <%= topic.categoryInfo.label %>
+        </span>
+        <% if (topic.isPinned) { %>
+        <span class="px-2.5 py-0.5 rounded-md border border-amber-700/70 bg-amber-950/60 text-amber-300 font-semibold">Fixat</span>
+        <% } %>
+        <% if (topic.isSolved) { %>
+        <span class="px-2.5 py-0.5 rounded-md border border-emerald-700/70 bg-emerald-950/60 text-emerald-300 font-semibold">Rezolvat</span>
+        <% } %>
+      </div>
+
+      <h1 class="mt-3 font-display text-2xl sm:text-3xl font-extrabold tracking-tight text-white">
+        <%= topic.title %>
+      </h1>
+
+      <p class="mt-2 text-xs text-slate-400">
+        Întrebat de <strong class="text-slate-200"><%= topic.authorName %></strong> · <%= topic.fullDate %> ·
+        <span class="font-mono-num"><%= topic.viewsCount %></span> vizualizări ·
+        <span class="font-mono-num"><%= replies.length %></span> <%= replies.length === 1 ? 'răspuns' : 'răspunsuri' %>
+      </p>
+    </div>
+  </section>
+
+  <section class="max-w-4xl mx-auto px-4 sm:px-6 py-8 space-y-6">
+    <% if (successBanner) { %>
+    <div role="status" class="rounded-xl border border-emerald-700/70 bg-emerald-950/50 px-4 py-3 text-sm text-emerald-200">
+      <%= successBanner %>
+    </div>
+    <% } %>
+
+    <% if (formError) { %>
+    <div role="alert" class="rounded-xl border border-red-800/80 bg-red-950/60 px-4 py-3 text-sm text-red-200">
+      <%= formError %>
+    </div>
+    <% } %>
+
+    <!-- Original Question -->
+    <article class="cms-card rounded-2xl p-6">
+      <div class="text-sm sm:text-base text-slate-200 leading-relaxed whitespace-pre-wrap break-words"><%= topic.body %></div>
+
+      <% if (phoneRefInfo) { %>
+      <div class="mt-5 pt-4 border-t border-slate-800 flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <p class="text-[11px] uppercase tracking-wider text-slate-500 font-semibold">Număr asociat acestei întrebări</p>
+          <p class="mt-0.5 font-mono-num text-base font-bold text-white"><%= phoneRefInfo.display %></p>
+        </div>
+        <div class="flex items-center gap-2">
+          <% if (phoneRefInfo.risk && phoneRefInfo.reportCount > 0) { %>
+          <span class="px-2.5 py-1 rounded-lg border text-xs font-semibold <%= phoneRefInfo.risk.badgeClass %>">
+            <%= phoneRefInfo.risk.title %> (<%= phoneRefInfo.risk.score %>%)
+          </span>
+          <% } %>
+          <a
+            href="/numar/<%= phoneRefInfo.canonical %>"
+            class="px-3.5 py-2 rounded-lg border border-cyan-500/40 bg-cyan-950/40 text-xs font-semibold text-cyan-200 hover:bg-cyan-900/50"
+          >
+            Vezi fișa numărului &rarr;
+          </a>
+        </div>
+      </div>
+      <% } %>
+    </article>
+
+    <!-- Replies -->
+    <div id="raspunsuri" class="space-y-4 scroll-mt-28">
+      <h2 class="font-display text-lg font-bold text-white">
+        Răspunsuri (<span class="font-mono-num"><%= replies.length %></span>)
+      </h2>
+
+      <% if (replies.length === 0) { %>
+      <div class="cms-card rounded-2xl p-6 text-center text-sm text-slate-400">
+        Această întrebare nu are răspunsuri încă. Știi răspunsul? Scrie mai jos și ajută comunitatea!
+      </div>
+      <% } else { %>
+        <% replies.forEach(function (r) { %>
+        <article class="rounded-2xl border p-5 <%= r.isAdmin ? 'border-cyan-500/45 bg-cyan-950/20' : 'border-slate-800 bg-[#0d1426]/85' %>">
+          <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+            <div class="flex items-center gap-2">
+              <strong class="font-bold <%= r.isAdmin ? 'text-cyan-300' : 'text-white' %>"><%= r.authorName %></strong>
+              <% if (r.isAdmin) { %>
+              <span class="px-2 py-0.5 rounded bg-cyan-500/20 border border-cyan-400/40 text-cyan-200 text-[10px] font-bold uppercase tracking-wider">Răspuns Oficial</span>
+              <% } %>
+            </div>
+            <time class="text-slate-500"><%= r.relativeDate %></time>
+          </div>
+          <div class="mt-3 text-sm text-slate-200 leading-relaxed whitespace-pre-wrap break-words"><%= r.body %></div>
+          <div class="mt-4 flex items-center justify-between gap-2">
+            <button
+              type="button"
+              data-forum-helpful-id="<%= r.id %>"
+              class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-700 bg-slate-900/90 text-xs font-semibold text-slate-300 hover:text-emerald-300 hover:border-emerald-600/60 transition-colors cursor-pointer"
+            >
+              <span>Util</span>
+              <span class="font-mono-num" data-forum-helpful-count><%= r.helpfulCount %></span>
+            </button>
+            <span class="text-[11px] text-slate-500"><%= r.fullDate %></span>
+          </div>
+        </article>
+        <% }) %>
+      <% } %>
+    </div>
+
+    <!-- Reply Form -->
+    <div id="raspunde" class="cms-card rounded-2xl p-6 scroll-mt-28">
+      <h2 class="font-display text-lg font-bold text-white">Adaugă un răspuns</h2>
+      <form action="/forum/<%= topic.id %>/raspunde" method="POST" class="mt-4 space-y-4">
+        <input type="text" name="website" tabindex="-1" autocomplete="off" class="hidden" aria-hidden="true" />
+        <input type="hidden" name="_bot_sig" value="<%= replyBotToken %>" />
+        <input type="hidden" name="_bot_js" value="" />
+
+        <div class="max-w-xs">
+          <label for="reply-author" class="block text-xs font-semibold text-slate-300 mb-1">Pseudonim</label>
+          <input
+            id="reply-author"
+            name="authorName"
+            type="text"
+            required
+            minlength="2"
+            maxlength="35"
+            placeholder="Ex: Mihai_B"
+            class="w-full h-11 px-3 rounded-xl border border-slate-700 bg-[#060913] text-white text-sm placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-cyan-500"
+          />
+        </div>
+
+        <div>
+          <label for="reply-body" class="block text-xs font-semibold text-slate-300 mb-1">Răspunsul tău (fără linkuri sau CNP)</label>
+          <textarea
+            id="reply-body"
+            name="body"
+            rows="4"
+            required
+            minlength="5"
+            maxlength="1500"
+            placeholder="Scrie un răspuns clar și util..."
+            class="w-full rounded-xl border border-slate-700 bg-[#060913] p-3.5 text-white text-sm placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-cyan-500"
+          ></textarea>
+        </div>
+
+        <button
+          type="submit"
+          class="inline-flex items-center justify-center px-6 py-2.5 rounded-xl cms-btn-primary text-white text-sm font-bold cursor-pointer"
+        >
+          Trimite răspunsul
+        </button>
+      </form>
+    </div>
+
+    <div class="pt-2">
+      <a href="/forum" class="text-xs font-semibold text-cyan-400 hover:underline">&larr; Înapoi la toate întrebările din forum</a>
+    </div>
+  </section>
+</main>
+
+<%- include('partials/footer') %>

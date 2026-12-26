@@ -15,6 +15,7 @@
     background-color: #060913;
     color-scheme: dark;
     scroll-behavior: smooth;
+    scroll-padding-top: 124px;
   }
 
   body {

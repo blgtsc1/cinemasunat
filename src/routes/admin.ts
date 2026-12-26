@@ -15,20 +15,28 @@ import { adminApiRateLimiter, adminAuthRateLimiter } from '../middleware/rateLim
 import {
   adminBlockOrUnblockPhone,
   adminBulkImportPhones,
+  adminDeleteChatMessage,
+  adminDeleteForumReply,
+  adminDeleteForumTopic,
   adminDeleteReport,
   adminProcessRemovalRequest,
+  adminUpdateForumTopic,
   adminUpdateReportStatus,
+  createChatMessage,
   createCustomPage,
+  createForumReply,
   createPhoneReport,
   createSiteAd,
   deleteCustomPage,
   deleteSiteAd,
+  getAdminCommunityData,
   getAdminOverview,
   getAllCustomPages,
   getAllSiteAds,
   updateCustomPage,
   updateSiteAd,
 } from '../db/queries.ts';
+import { emitChatDelete, emitChatMessage, isValidChatRoom } from '../lib/chat-bus.ts';
 import { normalizeRomanianPhone } from '../lib/phone-ro.ts';
 import { cacheStore } from '../lib/redis.ts';
 import { hashIpAddress, validateAndFilterComment } from '../lib/moderation.ts';
@@ -47,6 +55,7 @@ import {
 export const adminRouter = Router();
 
 const VALID_AD_PLACEMENTS = new Set([
+  'sidebar_right',
   'floating_mover',
   'top_banner',
   'sticky_bottom',
@@ -73,6 +82,10 @@ const RESERVED_SLUGS = new Set([
   'raporteaza-frauda',
   'alerte-tepe',
   'sterge-numar',
+  'chat',
+  'forum',
+  'vremea',
+  'curs-valutar',
   'static',
   'assets',
   'healthz',
@@ -804,6 +817,166 @@ adminRouter.delete('/security/ban-ip/:id', requireAdmin, async (req: AdminAuthRe
     res.json({ ok: true });
   } catch (error) {
     const msg = error instanceof Error ? error.message : 'Nu am putut debloca IP-ul.';
+    res.status(500).json({ error: msg });
+  }
+});
+
+// ============================================================
+// Moderare Comunitate: Chat Live & Forum Q&A (/api/admin/community)
+// ============================================================
+adminRouter.get('/community', requireAdmin, async (_req: AdminAuthRequest, res: Response) => {
+  try {
+    const data = await getAdminCommunityData();
+    res.json(data);
+  } catch (error) {
+    const msg = error instanceof Error ? error.message : 'Eroare la încărcarea comunității.';
+    res.status(500).json({ error: msg });
+  }
+});
+
+adminRouter.post('/chat', requireAdmin, async (req: AdminAuthRequest, res: Response) => {
+  const rawRoom = typeof req.body?.room === 'string' ? req.body.room.trim() : 'general';
+  const room = isValidChatRoom(rawRoom) ? rawRoom : 'general';
+  const rawMessage = typeof req.body?.message === 'string' ? req.body.message.trim() : '';
+  const authorName =
+    typeof req.body?.authorName === 'string' && req.body.authorName.trim().length >= 2
+      ? req.body.authorName.trim().slice(0, 35)
+      : 'Echipa CineMaSunat';
+
+  if (rawMessage.length < 2 || rawMessage.length > 500) {
+    res.status(400).json({ error: 'Mesajul oficial trebuie să aibă între 2 și 500 de caractere.' });
+    return;
+  }
+
+  try {
+    const saved = await createChatMessage({
+      room,
+      authorName,
+      message: rawMessage,
+      ipHash: 'admin-official',
+      isAdmin: true,
+    });
+    emitChatMessage(saved);
+    res.status(201).json({ ok: true, message: saved });
+  } catch (error) {
+    const msg = error instanceof Error ? error.message : 'Eroare la trimiterea anunțului.';
+    res.status(500).json({ error: msg });
+  }
+});
+
+adminRouter.delete('/chat/:id', requireAdmin, async (req: AdminAuthRequest, res: Response) => {
+  const id = Number(req.params['id']);
+  if (!Number.isInteger(id) || id <= 0) {
+    res.status(400).json({ error: 'ID mesaj invalid.' });
+    return;
+  }
+
+  try {
+    const deleted = await adminDeleteChatMessage(id);
+    if (!deleted) {
+      res.status(404).json({ error: 'Mesajul nu a fost găsit.' });
+      return;
+    }
+    emitChatDelete(deleted.id, deleted.room);
+    res.json({ ok: true });
+  } catch (error) {
+    const msg = error instanceof Error ? error.message : 'Eroare la ștergerea mesajului.';
+    res.status(500).json({ error: msg });
+  }
+});
+
+adminRouter.patch('/forum/topics/:id', requireAdmin, async (req: AdminAuthRequest, res: Response) => {
+  const id = Number(req.params['id']);
+  if (!Number.isInteger(id) || id <= 0) {
+    res.status(400).json({ error: 'ID discuție invalid.' });
+    return;
+  }
+
+  const updates: { isPinned?: boolean; isSolved?: boolean; status?: 'visible' | 'hidden' } = {};
+  if (typeof req.body?.isPinned === 'boolean') updates.isPinned = req.body.isPinned;
+  if (typeof req.body?.isSolved === 'boolean') updates.isSolved = req.body.isSolved;
+  if (req.body?.status === 'visible' || req.body?.status === 'hidden') updates.status = req.body.status;
+
+  try {
+    const updated = await adminUpdateForumTopic(id, updates);
+    if (!updated) {
+      res.status(404).json({ error: 'Discuția nu a fost găsită.' });
+      return;
+    }
+    res.json({ ok: true, topic: updated });
+  } catch (error) {
+    const msg = error instanceof Error ? error.message : 'Eroare la actualizarea discuției.';
+    res.status(500).json({ error: msg });
+  }
+});
+
+adminRouter.delete('/forum/topics/:id', requireAdmin, async (req: AdminAuthRequest, res: Response) => {
+  const id = Number(req.params['id']);
+  if (!Number.isInteger(id) || id <= 0) {
+    res.status(400).json({ error: 'ID discuție invalid.' });
+    return;
+  }
+
+  try {
+    const deleted = await adminDeleteForumTopic(id);
+    if (!deleted) {
+      res.status(404).json({ error: 'Discuția nu a fost găsită.' });
+      return;
+    }
+    res.json({ ok: true });
+  } catch (error) {
+    const msg = error instanceof Error ? error.message : 'Eroare la ștergerea discuției.';
+    res.status(500).json({ error: msg });
+  }
+});
+
+adminRouter.post('/forum/topics/:id/reply', requireAdmin, async (req: AdminAuthRequest, res: Response) => {
+  const topicId = Number(req.params['id']);
+  if (!Number.isInteger(topicId) || topicId <= 0) {
+    res.status(400).json({ error: 'ID discuție invalid.' });
+    return;
+  }
+  const body = typeof req.body?.body === 'string' ? req.body.body.trim() : '';
+  if (body.length < 3 || body.length > 2000) {
+    res.status(400).json({ error: 'Răspunsul oficial trebuie să aibă între 3 și 2000 de caractere.' });
+    return;
+  }
+
+  try {
+    const result = await createForumReply({
+      topicId,
+      authorName: 'Echipa CineMaSunat',
+      body,
+      ipHash: 'admin-official',
+      isAdmin: true,
+    });
+    if (!result) {
+      res.status(404).json({ error: 'Discuția nu există sau este ascunsă.' });
+      return;
+    }
+    res.status(201).json({ ok: true, reply: result.reply });
+  } catch (error) {
+    const msg = error instanceof Error ? error.message : 'Eroare la trimiterea răspunsului.';
+    res.status(500).json({ error: msg });
+  }
+});
+
+adminRouter.delete('/forum/replies/:id', requireAdmin, async (req: AdminAuthRequest, res: Response) => {
+  const id = Number(req.params['id']);
+  if (!Number.isInteger(id) || id <= 0) {
+    res.status(400).json({ error: 'ID răspuns invalid.' });
+    return;
+  }
+
+  try {
+    const deleted = await adminDeleteForumReply(id);
+    if (!deleted) {
+      res.status(404).json({ error: 'Răspunsul nu a fost găsit.' });
+      return;
+    }
+    res.json({ ok: true });
+  } catch (error) {
+    const msg = error instanceof Error ? error.message : 'Eroare la ștergerea răspunsului.';
     res.status(500).json({ error: msg });
   }
 });

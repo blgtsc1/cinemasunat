@@ -1,6 +1,6 @@
 <header class="bg-[#070c18] border-b border-slate-800 sticky top-0 z-40 shadow-xl shadow-black/60">
-  <!-- Row 1: Brand + Primary Directory Links + Primary CTA -->
-  <div class="max-w-6xl mx-auto px-4 sm:px-6 h-15 flex items-center justify-between gap-4">
+  <!-- Row 1: Brand + Primary Directory & Community Links + Primary CTA (all directly visible) -->
+  <div class="max-w-[1480px] mx-auto px-4 sm:px-6 h-15 flex items-center justify-between gap-3">
     <!-- Zone 1: Brand logo -->
     <a
       href="/"
@@ -15,41 +15,54 @@
       <span>CineMa<span class="text-cyan-400">Sunat</span></span>
     </a>
 
-    <!-- Zone 2: Primary Directory Links (all directly visible) -->
-    <nav aria-label="Navigație principală" class="hidden md:flex items-center gap-1.5 text-xs lg:text-sm font-semibold">
+    <!-- Zone 2: Primary Directory & Community Links (zero dropdowns) -->
+    <nav aria-label="Navigație principală" class="hidden lg:flex items-center gap-1 text-xs xl:text-sm font-semibold overflow-x-auto no-scrollbar">
       <a
         href="/"
-        class="px-3 py-1.5 rounded-lg whitespace-nowrap shrink-0 transition-all <%= activeNav === 'home' ? 'bg-blue-600/20 text-blue-300 border border-blue-500/40' : 'text-slate-300 hover:text-white hover:bg-slate-800/70 border border-transparent' %>"
+        class="px-2.5 py-1.5 rounded-lg whitespace-nowrap shrink-0 transition-all <%= activeNav === 'home' ? 'bg-blue-600/20 text-blue-300 border border-blue-500/40' : 'text-slate-300 hover:text-white hover:bg-slate-800/70 border border-transparent' %>"
       >
         Acasă
       </a>
       <a
+        href="/chat"
+        class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg whitespace-nowrap shrink-0 transition-all <%= activeNav === 'chat' ? 'bg-emerald-500/20 text-emerald-200 border border-emerald-400/50' : 'text-emerald-300 hover:text-white hover:bg-emerald-950/60 border border-emerald-500/25' %>"
+      >
+        <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" aria-hidden="true"></span>
+        Chat Live
+      </a>
+      <a
+        href="/forum"
+        class="px-2.5 py-1.5 rounded-lg whitespace-nowrap shrink-0 transition-all <%= activeNav === 'forum' ? 'bg-cyan-500/20 text-cyan-200 border border-cyan-400/50' : 'text-slate-300 hover:text-white hover:bg-slate-800/70 border border-transparent' %>"
+      >
+        Forum Q&amp;A
+      </a>
+      <a
         href="/locator"
-        class="px-3 py-1.5 rounded-lg whitespace-nowrap shrink-0 transition-all <%= activeNav === 'locator' ? 'bg-blue-600/20 text-blue-300 border border-blue-500/40' : 'text-slate-300 hover:text-white hover:bg-slate-800/70 border border-transparent' %>"
+        class="px-2.5 py-1.5 rounded-lg whitespace-nowrap shrink-0 transition-all <%= activeNav === 'locator' ? 'bg-blue-600/20 text-blue-300 border border-blue-500/40' : 'text-slate-300 hover:text-white hover:bg-slate-800/70 border border-transparent' %>"
       >
         Locator hartă
       </a>
       <a
         href="/top-spam"
-        class="px-3 py-1.5 rounded-lg whitespace-nowrap shrink-0 transition-all <%= activeNav === 'top-spam' ? 'bg-blue-600/20 text-blue-300 border border-blue-500/40' : 'text-slate-300 hover:text-white hover:bg-slate-800/70 border border-transparent' %>"
+        class="px-2.5 py-1.5 rounded-lg whitespace-nowrap shrink-0 transition-all <%= activeNav === 'top-spam' ? 'bg-blue-600/20 text-blue-300 border border-blue-500/40' : 'text-slate-300 hover:text-white hover:bg-slate-800/70 border border-transparent' %>"
       >
         Top spam
       </a>
       <a
         href="/recente"
-        class="px-3 py-1.5 rounded-lg whitespace-nowrap shrink-0 transition-all <%= activeNav === 'recente' ? 'bg-blue-600/20 text-blue-300 border border-blue-500/40' : 'text-slate-300 hover:text-white hover:bg-slate-800/70 border border-transparent' %>"
+        class="px-2.5 py-1.5 rounded-lg whitespace-nowrap shrink-0 transition-all <%= activeNav === 'recente' ? 'bg-blue-600/20 text-blue-300 border border-blue-500/40' : 'text-slate-300 hover:text-white hover:bg-slate-800/70 border border-transparent' %>"
       >
         Recente
       </a>
       <a
         href="/prefixe"
-        class="px-3 py-1.5 rounded-lg whitespace-nowrap shrink-0 transition-all <%= activeNav === 'prefixe' ? 'bg-blue-600/20 text-blue-300 border border-blue-500/40' : 'text-slate-300 hover:text-white hover:bg-slate-800/70 border border-transparent' %>"
+        class="px-2.5 py-1.5 rounded-lg whitespace-nowrap shrink-0 transition-all <%= activeNav === 'prefixe' ? 'bg-blue-600/20 text-blue-300 border border-blue-500/40' : 'text-slate-300 hover:text-white hover:bg-slate-800/70 border border-transparent' %>"
       >
         Prefixe RO
       </a>
       <a
         href="/sterge-numar"
-        class="px-3 py-1.5 rounded-lg whitespace-nowrap shrink-0 transition-all <%= activeNav === 'sterge-numar' ? 'bg-blue-600/20 text-blue-300 border border-blue-500/40' : 'text-slate-300 hover:text-white hover:bg-slate-800/70 border border-transparent' %>"
+        class="px-2.5 py-1.5 rounded-lg whitespace-nowrap shrink-0 transition-all <%= activeNav === 'sterge-numar' ? 'bg-blue-600/20 text-blue-300 border border-blue-500/40' : 'text-slate-300 hover:text-white hover:bg-slate-800/70 border border-transparent' %>"
       >
         Șterge număr
       </a>
@@ -57,7 +70,7 @@
         <% navCustomPages.forEach(function (pg) { %>
         <a
           href="/pagina/<%= pg.slug %>"
-          class="px-3 py-1.5 rounded-lg whitespace-nowrap shrink-0 transition-all <%= activeNav === ('page:' + pg.slug) ? 'bg-blue-600/20 text-blue-300 border border-blue-500/40' : 'text-slate-300 hover:text-white hover:bg-slate-800/70 border border-transparent' %>"
+          class="px-2.5 py-1.5 rounded-lg whitespace-nowrap shrink-0 transition-all <%= activeNav === ('page:' + pg.slug) ? 'bg-blue-600/20 text-blue-300 border border-blue-500/40' : 'text-slate-300 hover:text-white hover:bg-slate-800/70 border border-transparent' %>"
         >
           <%= pg.title %>
         </a>
@@ -69,7 +82,7 @@
     <div class="flex items-center gap-2.5 shrink-0">
       <a
         href="/#cauta-numar"
-        class="hidden sm:inline-flex items-center justify-center gap-1.5 px-4 py-2 text-xs lg:text-sm font-bold text-white cms-btn-primary rounded-lg whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-500"
+        class="hidden sm:inline-flex items-center justify-center gap-1.5 px-3.5 py-2 text-xs lg:text-sm font-bold text-white cms-btn-primary rounded-lg whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-500"
       >
         <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.3" viewBox="0 0 24 24" aria-hidden="true">
           <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35M10.5 18a7.5 7.5 0 1 1 0-15 7.5 7.5 0 0 1 0 15Z" />
@@ -82,7 +95,7 @@
         aria-expanded="false"
         aria-controls="mobile-nav"
         aria-label="Deschide meniul"
-        class="md:hidden inline-flex items-center justify-center w-10 h-10 rounded-lg border border-slate-700 bg-slate-900/90 text-slate-200 hover:bg-slate-800"
+        class="lg:hidden inline-flex items-center justify-center w-10 h-10 rounded-lg border border-slate-700 bg-slate-900/90 text-slate-200 hover:bg-slate-800"
       >
         <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
           <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16" />
@@ -91,12 +104,26 @@
     </div>
   </div>
 
-  <!-- Row 2: Always-Visible Utilities Ribbon (all 6 utilities directly visible, no dropdown!) -->
+  <!-- Row 2: Always-Visible Utilities & Daily Info Ribbon (zero dropdowns!) -->
   <div class="border-t border-slate-800 bg-[#0b1224]">
-    <nav aria-label="Utilitare anti-spam" class="max-w-6xl mx-auto px-4 sm:px-6 py-2 flex items-center gap-2 overflow-x-auto no-scrollbar">
-      <span class="hidden lg:inline-flex items-center text-[11px] font-bold uppercase tracking-wider text-slate-500 pr-1 shrink-0">
-        Utilitare:
-      </span>
+    <nav aria-label="Utilitare zilnice și anti-spam" class="max-w-[1480px] mx-auto px-4 sm:px-6 py-2 flex items-center gap-2 overflow-x-auto no-scrollbar">
+      <a
+        href="/vremea"
+        class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 border transition-all <%= activeNav === 'vremea' ? 'bg-sky-500/20 text-sky-200 border-sky-400/60 shadow-[0_0_14px_rgba(14,165,233,0.25)]' : 'bg-sky-950/50 text-sky-200 border-sky-700/60 hover:border-sky-400/70 hover:bg-sky-900/50' %>"
+      >
+        <span class="w-1.5 h-1.5 rounded-full bg-sky-400 shrink-0" aria-hidden="true"></span>
+        Vremea RO
+      </a>
+
+      <a
+        href="/curs-valutar"
+        class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 border transition-all <%= activeNav === 'curs-valutar' ? 'bg-amber-500/20 text-amber-200 border-amber-400/60 shadow-[0_0_14px_rgba(245,158,11,0.25)]' : 'bg-amber-950/40 text-amber-200 border-amber-700/60 hover:border-amber-400/70 hover:bg-amber-900/40' %>"
+      >
+        <span class="w-1.5 h-1.5 rounded-full bg-amber-400 shrink-0" aria-hidden="true"></span>
+        Curs BNR
+      </a>
+
+      <span class="hidden sm:inline-block h-4 w-px bg-slate-700/80 shrink-0" aria-hidden="true"></span>
 
       <a
         href="/blocheaza-spam"
@@ -111,7 +138,7 @@
         class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 border transition-all <%= activeNav === 'verify-sms' ? 'bg-cyan-500/20 text-cyan-200 border-cyan-400/60 shadow-[0_0_14px_rgba(6,182,212,0.25)]' : 'bg-slate-900/80 text-slate-200 border-slate-700/80 hover:border-cyan-500/50 hover:text-cyan-200 hover:bg-cyan-950/40' %>"
       >
         <span class="w-1.5 h-1.5 rounded-full bg-cyan-400 shrink-0" aria-hidden="true"></span>
-        Verificator SMS & Link
+        Verificator SMS &amp; Link
       </a>
 
       <a
@@ -149,9 +176,13 @@
   </div>
 
   <!-- Mobile drawer -->
-  <nav id="mobile-nav" aria-label="Meniu mobil" class="hidden md:hidden border-t border-slate-800 bg-[#070c18] px-4 py-3">
-    <div class="flex flex-col gap-1 text-sm font-medium text-slate-300">
+  <nav id="mobile-nav" aria-label="Meniu mobil" class="hidden lg:hidden border-t border-slate-800 bg-[#070c18] px-4 py-3">
+    <div class="grid grid-cols-2 gap-1 text-sm font-medium text-slate-300">
       <a href="/" class="py-2.5 px-2.5 rounded-lg hover:bg-slate-800/80 hover:text-white">Acasă – Căutare</a>
+      <a href="/chat" class="py-2.5 px-2.5 rounded-lg text-emerald-300 hover:bg-emerald-950/60 hover:text-white">Chat Live</a>
+      <a href="/forum" class="py-2.5 px-2.5 rounded-lg text-cyan-300 hover:bg-cyan-950/60 hover:text-white">Forum Q&amp;A</a>
+      <a href="/vremea" class="py-2.5 px-2.5 rounded-lg text-sky-300 hover:bg-sky-950/60 hover:text-white">Vremea în România</a>
+      <a href="/curs-valutar" class="py-2.5 px-2.5 rounded-lg text-amber-300 hover:bg-amber-950/60 hover:text-white">Curs Valutar BNR</a>
       <a href="/locator" class="py-2.5 px-2.5 rounded-lg hover:bg-slate-800/80 hover:text-white">Locator hartă</a>
       <a href="/top-spam" class="py-2.5 px-2.5 rounded-lg hover:bg-slate-800/80 hover:text-white">Top spam</a>
       <a href="/recente" class="py-2.5 px-2.5 rounded-lg hover:bg-slate-800/80 hover:text-white">Ultimele raportări</a>
@@ -176,7 +207,7 @@
   }; %>
   <% siteAds.topBanners.forEach(function (ad) { %>
   <div data-ad-box="<%= ad.id %>" class="border-b <%= adAccentMap[ad.accentColor] || adAccentMap.blue %>">
-    <div class="max-w-6xl mx-auto px-4 sm:px-6 py-2.5 flex flex-wrap items-center justify-between gap-3 text-xs sm:text-sm">
+    <div class="max-w-[1480px] mx-auto px-4 sm:px-6 py-2.5 flex flex-wrap items-center justify-between gap-3 text-xs sm:text-sm">
       <div class="flex items-center gap-3 min-w-0">
         <% if (ad.imageUrl) { %>
         <img src="<%= ad.imageUrl %>" alt="" class="w-8 h-8 rounded object-cover shrink-0 border border-white/10" loading="lazy" />
@@ -212,3 +243,7 @@
   </div>
   <% }) %>
 <% } %>
+
+<!-- Global 2-column layout: Main Content + Persistent Right Ad & Live Widgets Sidebar -->
+<div class="flex-1 w-full max-w-[1480px] mx-auto flex flex-col xl:flex-row items-stretch">
+  <div class="flex-1 min-w-0 flex flex-col">

@@ -20,6 +20,8 @@ import {
   Plus,
   ExternalLink,
   Pencil,
+  MessageSquare,
+  Pin,
 } from 'lucide-react';
 
 async function adminFetch(input: string, init: RequestInit = {}): Promise<Response> {
@@ -184,6 +186,48 @@ interface SiteAdRow {
   updatedAt: string;
 }
 
+interface CommunityData {
+  summary: {
+    chatMessages: number;
+    forumTopics: number;
+    forumReplies: number;
+  };
+  chatMessages: Array<{
+    id: number;
+    room: string;
+    authorName: string;
+    message: string;
+    isAdmin: boolean;
+    status: string;
+    createdAt: string;
+  }>;
+  forumTopics: Array<{
+    id: number;
+    slug: string;
+    category: string;
+    title: string;
+    authorName: string;
+    phoneRef: string | null;
+    viewsCount: number;
+    repliesCount: number;
+    isPinned: boolean;
+    isSolved: boolean;
+    status: string;
+    createdAt: string;
+  }>;
+  forumReplies: Array<{
+    id: number;
+    topicId: number;
+    topicTitle: string;
+    authorName: string;
+    body: string;
+    helpfulCount: number;
+    isAdmin: boolean;
+    status: string;
+    createdAt: string;
+  }>;
+}
+
 const REPORT_CATEGORY_OPTIONS = [
   'Curier',
   'Bancă',
@@ -196,6 +240,7 @@ const REPORT_CATEGORY_OPTIONS = [
 ];
 
 const AD_PLACEMENT_LABELS: Record<string, string> = {
+  sidebar_right: 'Sidebar dreapta (permanent)',
   floating_mover: 'Plimbătoare pe ecran (Floating)',
   top_banner: 'Banner sus (header)',
   sticky_bottom: 'Bară fixă jos',
@@ -268,12 +313,27 @@ export default function App() {
   const [security, setSecurity] = useState<SecurityData | null>(null);
   const [pages, setPages] = useState<CustomPageRow[]>([]);
   const [ads, setAds] = useState<SiteAdRow[]>([]);
+  const [community, setCommunity] = useState<CommunityData | null>(null);
+  const [adminChatRoom, setAdminChatRoom] = useState<'general' | 'alerte-live' | 'ajutor'>('general');
+  const [adminChatMsg, setAdminChatMsg] = useState('');
+  const [replyingTopicId, setReplyingTopicId] = useState<number | null>(null);
+  const [adminReplyText, setAdminReplyText] = useState('');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
   const [activeTab, setActiveTab] = useState<
-    'analytics' | 'security' | 'reports' | 'flagged' | 'gdpr' | 'blocked' | 'import' | 'pages' | 'ads' | 'account'
+    | 'analytics'
+    | 'security'
+    | 'reports'
+    | 'flagged'
+    | 'gdpr'
+    | 'blocked'
+    | 'import'
+    | 'pages'
+    | 'ads'
+    | 'community'
+    | 'account'
   >('analytics');
 
   // Password login / first-run claim state
@@ -368,11 +428,12 @@ export default function App() {
       const json = (await res.json()) as AdminOverviewData;
       setData(json);
 
-      const [anaRes, secRes, pagesRes, adsRes] = await Promise.all([
+      const [anaRes, secRes, pagesRes, adsRes, comRes] = await Promise.all([
         adminFetch('/api/admin/analytics'),
         adminFetch('/api/admin/security'),
         adminFetch('/api/admin/pages'),
         adminFetch('/api/admin/ads'),
+        adminFetch('/api/admin/community'),
       ]);
       if (anaRes.ok) {
         setAnalytics((await anaRes.json()) as AnalyticsData);
@@ -387,6 +448,9 @@ export default function App() {
       if (adsRes.ok) {
         const aJson = (await adsRes.json()) as { ads?: SiteAdRow[] };
         setAds(aJson.ads ?? []);
+      }
+      if (comRes.ok) {
+        setCommunity((await comRes.json()) as CommunityData);
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Eroare de conexiune.');
@@ -580,6 +644,80 @@ export default function App() {
       setNotice(`Numărul ${phone} a fost deblocat.`);
       await loadOverview();
     }
+  };
+
+  const handleSendAdminChat = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError(null);
+    setNotice(null);
+    const res = await adminFetch('/api/admin/chat', {
+      method: 'POST',
+      body: JSON.stringify({ room: adminChatRoom, message: adminChatMsg }),
+    });
+    const json = (await res.json().catch(() => ({}))) as { error?: string };
+    if (!res.ok) {
+      setError(json.error || 'Nu am putut trimite anunțul în chat.');
+      return;
+    }
+    setAdminChatMsg('');
+    setNotice('Anunțul oficial a fost publicat instant în chat.');
+    await loadOverview();
+  };
+
+  const handleDeleteChatMessage = async (id: number) => {
+    const res = await adminFetch(`/api/admin/chat/${id}`, { method: 'DELETE' });
+    if (res.ok) {
+      setNotice('Mesajul din chat a fost șters.');
+      await loadOverview();
+    }
+  };
+
+  const handleToggleForumFlag = async (
+    id: number,
+    patch: { isPinned?: boolean; isSolved?: boolean; status?: 'visible' | 'hidden' },
+  ) => {
+    const res = await adminFetch(`/api/admin/forum/topics/${id}`, {
+      method: 'PATCH',
+      body: JSON.stringify(patch),
+    });
+    if (res.ok) {
+      setNotice('Discuția a fost actualizată.');
+      await loadOverview();
+    }
+  };
+
+  const handleDeleteForumTopic = async (id: number) => {
+    const res = await adminFetch(`/api/admin/forum/topics/${id}`, { method: 'DELETE' });
+    if (res.ok) {
+      setNotice('Discuția a fost ștearsă din forum.');
+      await loadOverview();
+    }
+  };
+
+  const handleDeleteForumReply = async (id: number) => {
+    const res = await adminFetch(`/api/admin/forum/replies/${id}`, { method: 'DELETE' });
+    if (res.ok) {
+      setNotice('Răspunsul a fost șters.');
+      await loadOverview();
+    }
+  };
+
+  const handleSendAdminForumReply = async (topicId: number) => {
+    setError(null);
+    setNotice(null);
+    const res = await adminFetch(`/api/admin/forum/topics/${topicId}/reply`, {
+      method: 'POST',
+      body: JSON.stringify({ body: adminReplyText }),
+    });
+    const json = (await res.json().catch(() => ({}))) as { error?: string };
+    if (!res.ok) {
+      setError(json.error || 'Nu am putut trimite răspunsul.');
+      return;
+    }
+    setAdminReplyText('');
+    setReplyingTopicId(null);
+    setNotice('Răspunsul oficial a fost publicat pe forum.');
+    await loadOverview();
   };
 
   const handleGdprDecision = async (requestId: number, decision: 'approved' | 'rejected') => {
@@ -1232,6 +1370,16 @@ export default function App() {
               >
                 <Megaphone className="w-3.5 h-3.5" />
                 Reclame ({ads.filter((a) => a.isActive).length})
+              </button>
+              <button
+                type="button"
+                onClick={() => setActiveTab('community')}
+                className={`inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold rounded-md transition-colors cursor-pointer ${
+                  activeTab === 'community' ? 'bg-blue-600 text-white shadow-sm' : 'text-slate-400 hover:text-white'
+                }`}
+              >
+                <MessageSquare className="w-3.5 h-3.5" />
+                Comunitate ({(community?.summary.chatMessages ?? 0) + (community?.summary.forumTopics ?? 0)})
               </button>
               <button
                 type="button"
@@ -2297,7 +2445,7 @@ export default function App() {
                     )}
                   </div>
                   <p className="text-xs text-slate-400">
-                    Poți crea reclame clasice (banner sus, bară jos, colț) sau <strong>reclame plimbătoare pe ecran</strong> care se mișcă lin peste pagină și se opresc automat când pui mouse-ul pe ele.
+                    Poți crea reclame în <strong>sidebar-ul din dreapta</strong> (vizibil permanent pe pagini), bannere clasice sau <strong>reclame plimbătoare pe ecran</strong>.
                   </p>
                   <div>
                     <label htmlFor="ad-title" className="block text-xs font-semibold text-slate-300">
@@ -2381,6 +2529,7 @@ export default function App() {
                         onChange={(e) => setAdPlacement(e.target.value)}
                         className="mt-1 w-full h-10 px-2.5 rounded-lg border border-slate-700 bg-[#090d16] text-white text-xs focus:outline-none focus:ring-2 focus:ring-blue-500"
                       >
+                        <option value="sidebar_right">Sidebar dreapta (permanent)</option>
                         <option value="floating_mover">Plimbătoare pe ecran</option>
                         <option value="top_banner">Banner sus</option>
                         <option value="inline_banner">Banner în pagină</option>
@@ -2509,6 +2658,250 @@ export default function App() {
                       </div>
                     ))
                   )}
+                </div>
+              </div>
+            )}
+
+            {/* Tab: Community Moderation (Chat Live + Forum Q&A) */}
+            {activeTab === 'community' && (
+              <div className="space-y-6">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                  <div className="bg-[#111827] border border-slate-800 rounded-xl p-4">
+                    <p className="text-xs text-slate-400">Mesaje Chat Live</p>
+                    <p className="mt-1 font-mono text-2xl font-bold text-white tabular-nums">
+                      {community?.summary.chatMessages ?? 0}
+                    </p>
+                  </div>
+                  <div className="bg-[#111827] border border-slate-800 rounded-xl p-4">
+                    <p className="text-xs text-slate-400">Întrebări Forum</p>
+                    <p className="mt-1 font-mono text-2xl font-bold text-cyan-400 tabular-nums">
+                      {community?.summary.forumTopics ?? 0}
+                    </p>
+                  </div>
+                  <div className="bg-[#111827] border border-slate-800 rounded-xl p-4">
+                    <p className="text-xs text-slate-400">Răspunsuri Forum</p>
+                    <p className="mt-1 font-mono text-2xl font-bold text-emerald-400 tabular-nums">
+                      {community?.summary.forumReplies ?? 0}
+                    </p>
+                  </div>
+                </div>
+
+                {/* Live Chat moderation */}
+                <div className="bg-[#111827] border border-slate-800 rounded-xl p-5 space-y-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <h2 className="text-base font-bold text-white flex items-center gap-2">
+                      <MessageSquare className="w-4 h-4 text-emerald-400" />
+                      Moderare Chat Live
+                    </h2>
+                    <a
+                      href="/chat"
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex items-center gap-1 text-xs text-blue-400 hover:underline"
+                    >
+                      Deschide /chat <ExternalLink className="w-3 h-3" />
+                    </a>
+                  </div>
+
+                  <form onSubmit={handleSendAdminChat} className="flex flex-col sm:flex-row gap-2">
+                    <select
+                      value={adminChatRoom}
+                      onChange={(e) => setAdminChatRoom(e.target.value as 'general' | 'alerte-live' | 'ajutor')}
+                      className="h-9 px-2.5 rounded-lg border border-slate-700 bg-[#090d16] text-white text-xs"
+                    >
+                      <option value="general">General</option>
+                      <option value="alerte-live">Alerte Live</option>
+                      <option value="ajutor">Ajutor</option>
+                    </select>
+                    <input
+                      type="text"
+                      required
+                      maxLength={500}
+                      placeholder="Trimite un anunț oficial ca Echipa CineMaSunat..."
+                      value={adminChatMsg}
+                      onChange={(e) => setAdminChatMsg(e.target.value)}
+                      className="flex-1 h-9 px-3 rounded-lg border border-slate-700 bg-[#090d16] text-white text-xs"
+                    />
+                    <button
+                      type="submit"
+                      className="h-9 px-4 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold cursor-pointer"
+                    >
+                      Trimite oficial
+                    </button>
+                  </form>
+
+                  <div className="divide-y divide-slate-800/80 max-h-96 overflow-y-auto">
+                    {(community?.chatMessages ?? []).length === 0 ? (
+                      <p className="py-6 text-center text-xs text-slate-400">Niciun mesaj în chat.</p>
+                    ) : (
+                      (community?.chatMessages ?? []).map((msg) => (
+                        <div key={msg.id} className="py-3 flex items-start justify-between gap-3">
+                          <div className="min-w-0">
+                            <div className="flex flex-wrap items-center gap-2 text-xs">
+                              <span className="px-1.5 py-0.5 rounded bg-slate-800 text-slate-300 font-mono">
+                                #{msg.room}
+                              </span>
+                              <strong className={msg.isAdmin ? 'text-cyan-300' : 'text-white'}>
+                                {msg.authorName}
+                              </strong>
+                              {msg.isAdmin && (
+                                <span className="px-1.5 py-0.5 rounded bg-cyan-950 text-cyan-300 border border-cyan-800 text-[10px] font-bold">
+                                  ADMIN
+                                </span>
+                              )}
+                              <span className="text-slate-500">{formatShortTime(msg.createdAt)}</span>
+                            </div>
+                            <p className="mt-1 text-xs text-slate-300 break-words">{msg.message}</p>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => void handleDeleteChatMessage(msg.id)}
+                            className="shrink-0 p-1.5 rounded-lg border border-red-900/70 bg-red-950/40 text-red-300 hover:bg-red-900/60 cursor-pointer"
+                            title="Șterge mesajul"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      ))
+                    )}
+                  </div>
+                </div>
+
+                {/* Forum topics moderation */}
+                <div className="bg-[#111827] border border-slate-800 rounded-xl p-5 space-y-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <h2 className="text-base font-bold text-white">Moderare Forum (Întrebări & Răspunsuri)</h2>
+                    <a
+                      href="/forum"
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex items-center gap-1 text-xs text-blue-400 hover:underline"
+                    >
+                      Deschide /forum <ExternalLink className="w-3 h-3" />
+                    </a>
+                  </div>
+
+                  <div className="divide-y divide-slate-800/80">
+                    {(community?.forumTopics ?? []).length === 0 ? (
+                      <p className="py-6 text-center text-xs text-slate-400">Nicio întrebare în forum.</p>
+                    ) : (
+                      (community?.forumTopics ?? []).map((t) => (
+                        <div key={t.id} className="py-3 space-y-2">
+                          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                            <div className="min-w-0">
+                              <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+                                <span className="px-1.5 py-0.5 rounded bg-slate-800 text-slate-300">{t.category}</span>
+                                {t.isPinned && (
+                                  <span className="px-1.5 py-0.5 rounded bg-amber-950 text-amber-300 border border-amber-800">
+                                    Fixat
+                                  </span>
+                                )}
+                                {t.isSolved && (
+                                  <span className="px-1.5 py-0.5 rounded bg-emerald-950 text-emerald-300 border border-emerald-800">
+                                    Rezolvat
+                                  </span>
+                                )}
+                                {t.status === 'hidden' && (
+                                  <span className="px-1.5 py-0.5 rounded bg-red-950 text-red-300 border border-red-800">
+                                    Ascuns
+                                  </span>
+                                )}
+                              </div>
+                              <a
+                                href={`/forum/${t.id}-${t.slug}`}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="mt-1 block text-sm font-semibold text-white hover:text-cyan-300"
+                              >
+                                {t.title}
+                              </a>
+                              <p className="text-[11px] text-slate-400">
+                                de {t.authorName} · {t.repliesCount} răspunsuri · {t.viewsCount} vizualizări
+                              </p>
+                            </div>
+                            <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+                              <button
+                                type="button"
+                                onClick={() => void handleToggleForumFlag(t.id, { isPinned: !t.isPinned })}
+                                className="inline-flex items-center gap-1 px-2 py-1 rounded border border-slate-700 bg-slate-900 text-[11px] text-slate-200 hover:bg-slate-800 cursor-pointer"
+                              >
+                                <Pin className="w-3 h-3" /> {t.isPinned ? 'Unpin' : 'Fixează'}
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => void handleToggleForumFlag(t.id, { isSolved: !t.isSolved })}
+                                className="inline-flex items-center gap-1 px-2 py-1 rounded border border-slate-700 bg-slate-900 text-[11px] text-emerald-300 hover:bg-slate-800 cursor-pointer"
+                              >
+                                <CheckCircle2 className="w-3 h-3" /> {t.isSolved ? 'Deschide' : 'Rezolvat'}
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setReplyingTopicId(replyingTopicId === t.id ? null : t.id);
+                                  setAdminReplyText('');
+                                }}
+                                className="px-2 py-1 rounded border border-blue-800 bg-blue-950/60 text-[11px] text-blue-300 hover:bg-blue-900/60 cursor-pointer"
+                              >
+                                Răspunde
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => void handleDeleteForumTopic(t.id)}
+                                className="p-1 rounded border border-red-900/70 bg-red-950/40 text-red-300 hover:bg-red-900/60 cursor-pointer"
+                                title="Șterge discuția"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            </div>
+                          </div>
+                          {replyingTopicId === t.id && (
+                            <div className="flex gap-2 pt-1">
+                              <input
+                                type="text"
+                                placeholder="Răspuns oficial ca Echipa CineMaSunat..."
+                                value={adminReplyText}
+                                onChange={(e) => setAdminReplyText(e.target.value)}
+                                className="flex-1 h-9 px-3 rounded-lg border border-slate-700 bg-[#090d16] text-white text-xs"
+                              />
+                              <button
+                                type="button"
+                                onClick={() => void handleSendAdminForumReply(t.id)}
+                                className="h-9 px-3 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold cursor-pointer"
+                              >
+                                Publică
+                              </button>
+                            </div>
+                          )}
+                        </div>
+                      ))
+                    )}
+                  </div>
+                </div>
+
+                {/* Recent forum replies moderation */}
+                <div className="bg-[#111827] border border-slate-800 rounded-xl p-5 space-y-3">
+                  <h3 className="text-sm font-bold text-white">Ultimele răspunsuri pe forum</h3>
+                  <div className="divide-y divide-slate-800/80 max-h-80 overflow-y-auto">
+                    {(community?.forumReplies ?? []).map((r) => (
+                      <div key={r.id} className="py-2.5 flex items-start justify-between gap-3">
+                        <div className="min-w-0">
+                          <p className="text-[11px] text-slate-400 truncate">
+                            <strong className={r.isAdmin ? 'text-cyan-300' : 'text-white'}>{r.authorName}</strong> · în{' '}
+                            <span className="text-slate-300">{r.topicTitle}</span> · {formatShortTime(r.createdAt)}
+                          </p>
+                          <p className="mt-1 text-xs text-slate-300 line-clamp-2">{r.body}</p>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => void handleDeleteForumReply(r.id)}
+                          className="shrink-0 p-1.5 rounded-lg border border-red-900/70 bg-red-950/40 text-red-300 hover:bg-red-900/60 cursor-pointer"
+                          title="Șterge răspunsul"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
                 </div>
               </div>
             )}

@@ -1,0 +1,223 @@
+<%- include('partials/head') %>
+<%- include('partials/header') %>
+
+<main class="flex-1">
+  <section class="cms-hero border-b border-slate-800/90">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 py-8 sm:py-12">
+      <nav aria-label="Breadcrumb" class="text-xs text-slate-400 flex items-center gap-2">
+        <a href="/" class="hover:text-blue-400">Acasă</a>
+        <span aria-hidden="true">/</span>
+        <span class="text-slate-200">Curs Valutar BNR</span>
+      </nav>
+
+      <div class="mt-3 max-w-3xl">
+        <span class="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/30">
+          Curs oficial · Banca Națională a României
+        </span>
+        <h1 class="mt-3 font-display text-2xl sm:text-4xl font-extrabold tracking-tight cms-title-gradient">
+          Curs Valutar BNR Azi &amp; Convertor
+        </h1>
+        <p class="mt-2 text-sm sm:text-base text-slate-300">
+          Cotații oficiale actualizate pentru Euro, Dolar american, Liră sterlină, Franc elvețian, Gramul de aur (XAU) și toate valutele publicate de BNR.
+        </p>
+        <% if (bnr) { %>
+        <p class="mt-2 text-xs text-slate-500">
+          Data cursului oficial: <strong class="font-mono-num text-amber-200"><%= bnr.publishedDate %></strong>
+          <% if (bnr.previousDate) { %> · comparat cu <span class="font-mono-num text-slate-300"><%= bnr.previousDate %></span><% } %>
+        </p>
+        <% } %>
+      </div>
+    </div>
+  </section>
+
+  <section class="max-w-6xl mx-auto px-4 sm:px-6 py-10 space-y-10">
+    <% if (!bnr) { %>
+    <div class="cms-card rounded-2xl p-8 text-center">
+      <p class="text-base font-bold text-white">Nu am putut prelua fluxul oficial BNR momentan.</p>
+      <p class="mt-1 text-sm text-slate-400">Te rugăm să reîncerci peste câteva minute.</p>
+    </div>
+    <% } else { %>
+      <!-- Featured 5 cards (EUR, USD, GBP, CHF, XAU) -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+        <% featuredCards.forEach(function (r) {
+          const isUp = r.delta > 0;
+          const isDown = r.delta < 0;
+          const stroke = isUp ? '#34d399' : isDown ? '#f87171' : '#94a3b8';
+        %>
+        <div class="cms-card rounded-2xl p-4 flex flex-col justify-between">
+          <div class="flex items-start justify-between gap-2">
+            <div>
+              <span class="font-mono-num text-xs font-bold text-amber-300"><%= r.code %></span>
+              <p class="text-xs text-slate-400"><%= r.nameRo %></p>
+            </div>
+            <span class="px-2 py-0.5 rounded-md text-[10px] font-mono-num font-bold border <%= isUp ? 'bg-emerald-950/70 border-emerald-700/70 text-emerald-300' : isDown ? 'bg-red-950/70 border-red-700/70 text-red-300' : 'bg-slate-800 border-slate-700 text-slate-400' %>">
+              <%= isUp ? '+' : '' %><%= r.delta.toFixed(4) %>
+            </span>
+          </div>
+
+          <p class="mt-3 font-mono-num text-2xl font-extrabold text-white">
+            <%= r.value.toFixed(4) %> <span class="text-xs font-semibold text-slate-400">RON</span>
+          </p>
+
+          <svg viewBox="0 0 120 32" class="mt-2.5 w-full h-8 overflow-visible" aria-hidden="true">
+            <polyline
+              fill="none"
+              stroke="<%= stroke %>"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              points="<%= r.sparkPoints %>"
+            />
+          </svg>
+          <p class="mt-1 text-[10px] font-mono-num text-slate-500">
+            10 zile: <%= r.min10d.toFixed(4) %> – <%= r.max10d.toFixed(4) %>
+          </p>
+        </div>
+        <% }) %>
+      </div>
+
+      <!-- Interactive BNR Currency Converter -->
+      <div id="fx-converter" class="cms-card rounded-2xl p-6 sm:p-7">
+        <div class="flex flex-wrap items-baseline justify-between gap-2">
+          <div>
+            <h2 class="font-display text-xl font-bold text-white">Convertor Valutar BNR Instant</h2>
+            <p class="mt-1 text-xs text-slate-400">Calculează instant orice sumă la cursul oficial BNR din <span class="font-mono-num text-slate-200"><%= bnr.publishedDate %></span>.</p>
+          </div>
+          <div class="flex items-center gap-1.5 text-xs">
+            <% [100, 500, 1000, 5000].forEach(function (amt) { %>
+            <button
+              type="button"
+              data-fx-preset="<%= amt %>"
+              class="px-2.5 py-1 rounded-lg border border-slate-700 bg-slate-900 hover:border-amber-500/60 text-slate-200 font-mono-num cursor-pointer"
+            >
+              <%= amt %>
+            </button>
+            <% }) %>
+          </div>
+        </div>
+
+        <div class="mt-5 grid grid-cols-1 md:grid-cols-11 gap-3 items-end">
+          <div class="md:col-span-3">
+            <label for="fx-amount" class="block text-xs font-semibold text-slate-300 mb-1">Sumă</label>
+            <input
+              id="fx-amount"
+              type="number"
+              min="0"
+              step="any"
+              value="100"
+              class="w-full h-12 px-3.5 rounded-xl border border-slate-700 bg-[#060913] text-white font-mono-num text-lg font-bold focus:outline-none focus:ring-2 focus:ring-amber-500"
+            />
+          </div>
+
+          <div class="md:col-span-3">
+            <label for="fx-from" class="block text-xs font-semibold text-slate-300 mb-1">Din valuta</label>
+            <select
+              id="fx-from"
+              class="w-full h-12 px-3 rounded-xl border border-slate-700 bg-[#060913] text-white text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-amber-500"
+            >
+              <option value="EUR" selected>EUR – Euro</option>
+              <option value="RON">RON – Leu românesc</option>
+              <% bnr.rates.filter(function (x) { return x.code !== 'EUR'; }).forEach(function (r) { %>
+              <option value="<%= r.code %>"><%= r.code %> – <%= r.nameRo %></option>
+              <% }) %>
+            </select>
+          </div>
+
+          <div class="md:col-span-1 flex justify-center">
+            <button
+              id="fx-swap"
+              type="button"
+              aria-label="Inversează valutele"
+              class="w-12 h-12 rounded-xl border border-amber-500/40 bg-amber-500/15 hover:bg-amber-500/25 text-amber-200 font-bold text-lg cursor-pointer"
+            >
+              &#8644;
+            </button>
+          </div>
+
+          <div class="md:col-span-4">
+            <label for="fx-to" class="block text-xs font-semibold text-slate-300 mb-1">În valuta</label>
+            <select
+              id="fx-to"
+              class="w-full h-12 px-3 rounded-xl border border-slate-700 bg-[#060913] text-white text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-amber-500"
+            >
+              <option value="RON" selected>RON – Leu românesc</option>
+              <% bnr.rates.forEach(function (r) { %>
+              <option value="<%= r.code %>"><%= r.code %> – <%= r.nameRo %></option>
+              <% }) %>
+            </select>
+          </div>
+        </div>
+
+        <div class="mt-5 rounded-xl border border-amber-500/35 bg-amber-950/20 p-4 flex flex-wrap items-baseline justify-between gap-3">
+          <div>
+            <p class="text-xs text-slate-400">Rezultat convertit (BNR)</p>
+            <p id="fx-result" class="mt-0.5 font-mono-num text-2xl sm:text-3xl font-extrabold text-amber-200">—</p>
+          </div>
+          <p id="fx-unit-rate" class="font-mono-num text-xs text-slate-300"></p>
+        </div>
+
+        <script type="application/json" id="bnr-rates-data"><%- converterJson %></script>
+      </div>
+
+      <!-- Full BNR Rates Table -->
+      <div class="cms-card rounded-2xl overflow-hidden">
+        <div class="px-5 py-4 border-b border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <h2 class="font-display text-lg font-bold text-white">Toate valutele oficiale BNR (<%= bnr.rates.length %>)</h2>
+          <input
+            id="fx-filter"
+            type="search"
+            placeholder="Filtrează valută (ex: GBP, dolar, forint)..."
+            class="h-9 px-3.5 rounded-lg border border-slate-700 bg-[#060913] text-white text-xs placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-amber-500"
+          />
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left text-xs sm:text-sm">
+            <thead class="bg-[#0b1224] text-slate-400 text-[11px] uppercase tracking-wider">
+              <tr>
+                <th class="px-4 py-3">Valută</th>
+                <th class="px-4 py-3">Denumire</th>
+                <th class="px-4 py-3 text-right">Unități</th>
+                <th class="px-4 py-3 text-right">Curs (RON)</th>
+                <th class="px-4 py-3 text-right">Variație azi</th>
+                <th class="px-4 py-3 text-right hidden md:table-cell">Interval 10 zile</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-800/80">
+              <% bnr.rates.forEach(function (r) { %>
+              <tr data-fx-row="<%= r.code.toLowerCase() %> <%= r.nameRo.toLowerCase() %>" class="hover:bg-slate-800/35">
+                <td class="px-4 py-3 font-mono-num font-bold text-amber-300"><%= r.code %></td>
+                <td class="px-4 py-3 text-slate-200"><%= r.nameRo %></td>
+                <td class="px-4 py-3 text-right font-mono-num text-slate-400"><%= r.multiplier %></td>
+                <td class="px-4 py-3 text-right font-mono-num font-bold text-white"><%= r.value.toFixed(4) %></td>
+                <td class="px-4 py-3 text-right font-mono-num font-semibold <%= r.delta > 0 ? 'text-emerald-400' : r.delta < 0 ? 'text-red-400' : 'text-slate-500' %>">
+                  <%= r.delta > 0 ? '+' : '' %><%= r.delta.toFixed(4) %>
+                  <span class="hidden sm:inline text-[11px]">(<%= r.deltaPct > 0 ? '+' : '' %><%= r.deltaPct.toFixed(2) %>%)</span>
+                </td>
+                <td class="px-4 py-3 text-right font-mono-num text-xs text-slate-400 hidden md:table-cell">
+                  <%= r.min10d.toFixed(4) %> – <%= r.max10d.toFixed(4) %>
+                </td>
+              </tr>
+              <% }) %>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    <% } %>
+
+    <% if (faqs && faqs.length > 0) { %>
+    <div class="pt-4 grid grid-cols-1 md:grid-cols-2 gap-4">
+      <% faqs.forEach(function (item) { %>
+      <details class="group cms-card rounded-xl">
+        <summary class="cursor-pointer list-none px-5 py-4 flex items-center justify-between gap-3 text-sm font-semibold text-white">
+          <span><%= item.question %></span>
+          <span class="text-slate-400 group-open:rotate-45 transition-transform">+</span>
+        </summary>
+        <p class="px-5 pb-4 text-xs sm:text-sm text-slate-400 leading-relaxed border-t border-slate-800/70 pt-3"><%= item.answer %></p>
+      </details>
+      <% }) %>
+    </div>
+    <% } %>
+  </section>
+</main>
+
+<%- include('partials/footer') %>

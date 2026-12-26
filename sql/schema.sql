@@ -220,3 +220,72 @@ CREATE TABLE IF NOT EXISTS site_ads (
 
 CREATE INDEX IF NOT EXISTS idx_site_ads_active_placement
   ON site_ads (is_active, placement);
+
+-- ============================================================
+-- Chat Live Comunitate (/chat)
+-- ============================================================
+CREATE TABLE IF NOT EXISTS chat_messages (
+  id SERIAL PRIMARY KEY,
+  room VARCHAR(32) NOT NULL DEFAULT 'general',
+  author_name VARCHAR(40) NOT NULL,
+  message TEXT NOT NULL,
+  ip_hash VARCHAR(64) NOT NULL,
+  is_admin BOOLEAN NOT NULL DEFAULT FALSE,
+  status VARCHAR(16) NOT NULL DEFAULT 'visible' CHECK (status IN ('visible', 'hidden')),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_chat_messages_room_status_id
+  ON chat_messages (room, status, id DESC);
+
+-- ============================================================
+-- Forum Întrebări & Răspunsuri (/forum)
+-- ============================================================
+CREATE TABLE IF NOT EXISTS forum_topics (
+  id SERIAL PRIMARY KEY,
+  slug VARCHAR(140) NOT NULL,
+  category VARCHAR(40) NOT NULL DEFAULT 'discutii',
+  title VARCHAR(180) NOT NULL,
+  body TEXT NOT NULL,
+  author_name VARCHAR(40) NOT NULL,
+  phone_ref VARCHAR(20),
+  ip_hash VARCHAR(64) NOT NULL,
+  views_count INTEGER NOT NULL DEFAULT 0,
+  replies_count INTEGER NOT NULL DEFAULT 0,
+  is_pinned BOOLEAN NOT NULL DEFAULT FALSE,
+  is_solved BOOLEAN NOT NULL DEFAULT FALSE,
+  status VARCHAR(16) NOT NULL DEFAULT 'visible' CHECK (status IN ('visible', 'hidden')),
+  last_reply_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_forum_topics_list
+  ON forum_topics (status, is_pinned DESC, last_reply_at DESC);
+
+CREATE INDEX IF NOT EXISTS idx_forum_topics_category
+  ON forum_topics (category, status, last_reply_at DESC);
+
+CREATE TABLE IF NOT EXISTS forum_replies (
+  id SERIAL PRIMARY KEY,
+  topic_id INTEGER NOT NULL REFERENCES forum_topics(id) ON DELETE CASCADE,
+  author_name VARCHAR(40) NOT NULL,
+  body TEXT NOT NULL,
+  ip_hash VARCHAR(64) NOT NULL,
+  helpful_count INTEGER NOT NULL DEFAULT 0,
+  is_admin BOOLEAN NOT NULL DEFAULT FALSE,
+  status VARCHAR(16) NOT NULL DEFAULT 'visible' CHECK (status IN ('visible', 'hidden')),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_forum_replies_topic_status
+  ON forum_replies (topic_id, status, created_at ASC);
+
+CREATE TABLE IF NOT EXISTS forum_reply_votes (
+  id SERIAL PRIMARY KEY,
+  reply_id INTEGER NOT NULL REFERENCES forum_replies(id) ON DELETE CASCADE,
+  ip_hash VARCHAR(64) NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE UNIQUE INDEX IF NOT EXISTS uq_forum_reply_votes_reply_ip
+  ON forum_reply_votes (reply_id, ip_hash);

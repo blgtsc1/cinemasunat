@@ -10,7 +10,7 @@ import { publicRouter } from './src/routes/public.ts';
 import { apiRouter } from './src/routes/api.ts';
 import { adminRouter } from './src/routes/admin.ts';
 import { cacheStore } from './src/lib/redis.ts';
-import { flushSearchBuffersToDb } from './src/db/queries.ts';
+import { flushSearchBuffersToDb, seedInitialChatIfEmpty, seedInitialForumTopicsIfEmpty } from './src/db/queries.ts';
 import { buildSeoMeta } from './src/lib/seo.ts';
 import { antiBotMiddleware } from './src/middleware/antiBot.ts';
 import { analyticsMiddleware } from './src/middleware/analytics.ts';
@@ -55,8 +55,20 @@ async function startServer() {
     }),
   );
 
-  // Gzip/Deflate compression
-  app.use(compression());
+  // Gzip/Deflate compression (skip SSE stream so live chat events flush immediately)
+  app.use(
+    compression({
+      filter: (req, res) => {
+        if (
+          req.path === '/api/chat/stream' ||
+          (req.headers['accept'] || '').toString().includes('text/event-stream')
+        ) {
+          return false;
+        }
+        return compression.filter(req, res);
+      },
+    }),
+  );
 
   // Body & Cookie parsers
   app.use(express.urlencoded({ extended: false, limit: '32kb' }));
@@ -183,6 +195,9 @@ async function startServer() {
   const BIND_HOST = process.env['BIND_HOST']?.trim() || '0.0.0.0';
   app.listen(PORT, BIND_HOST, () => {
     console.log(`CineMaSunat SSR server listening on http://${BIND_HOST}:${PORT}`);
+    // Non-blocking initial seed for live chat rooms & forum guides if empty
+    void seedInitialChatIfEmpty().catch(() => {});
+    void seedInitialForumTopicsIfEmpty().catch(() => {});
   });
 }
 

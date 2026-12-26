@@ -1,10 +1,36 @@
 import { Router, type Request, type Response } from 'express';
-import { getClientIp, hashIpAddress } from '../lib/moderation.ts';
-import { getPhoneRecordsByCanonicals, incrementSiteAdClick, voteOnReport } from '../db/queries.ts';
-import { searchRateLimiter, voteRateLimiter } from '../middleware/rateLimit.ts';
+import {
+  getClientIp,
+  hashIpAddress,
+  validateAuthorName,
+  validateCommunityText,
+} from '../lib/moderation.ts';
+import {
+  createChatMessage,
+  getPhoneRecordsByCanonicals,
+  getRecentChatMessages,
+  incrementSiteAdClick,
+  upvoteForumReply,
+  voteOnReport,
+} from '../db/queries.ts';
+import {
+  chatPostRateLimiter,
+  publicPageRateLimiter,
+  searchRateLimiter,
+  voteRateLimiter,
+} from '../middleware/rateLimit.ts';
 import { analyzeSuspiciousMessage } from '../lib/sms-analyzer.ts';
 import { formatRomanianPhone } from '../lib/phone-ro.ts';
 import { getRiskPresentation } from '../lib/risk.ts';
+import { verifyFormBotSubmission } from '../middleware/antiBot.ts';
+import {
+  decrementOnlineChat,
+  emitChatMessage,
+  getOnlineChatCount,
+  incrementOnlineChat,
+  isValidChatRoom,
+  subscribeChat,
+} from '../lib/chat-bus.ts';
 
 export const apiRouter = Router();
 
@@ -169,5 +195,167 @@ apiRouter.post('/analyze-sms', searchRateLimiter, async (req: Request, res: Resp
   } catch (error) {
     console.error('SMS analysis failed:', error);
     res.status(500).json({ error: 'Nu am putut analiza mesajul momentan. Încearcă din nou.' });
+  }
+});
+
+// ============================================================
+// Live Chat API (SSE + Polling Fallback + Moderated POST)
+// ============================================================
+apiRouter.get('/chat/messages', publicPageRateLimiter, async (req: Request, res: Response) => {
+  const rawRoom = typeof req.query['room'] === 'string' ? req.query['room'].trim() : 'general';
+  const room = isValidChatRoom(rawRoom) ? rawRoom : 'general';
+  const afterIdRaw = typeof req.query['afterId'] === 'string' ? Number(req.query['afterId']) : 0;
+  const afterId = Number.isInteger(afterIdRaw) && afterIdRaw > 0 ? afterIdRaw : undefined;
+
+  const messages = await getRecentChatMessages(room, 60, afterId);
+  res.setHeader('Cache-Control', 'no-store');
+  res.json({
+    ok: true,
+    room,
+    onlineCount: getOnlineChatCount(),
+    messages,
+  });
+});
+
+apiRouter.get('/chat/stream', (req: Request, res: Response) => {
+  const rawRoom = typeof req.query['room'] === 'string' ? req.query['room'].trim() : 'general';
+  const room = isValidChatRoom(rawRoom) ? rawRoom : 'general';
+
+  res.status(200);
+  res.setHeader('Content-Type', 'text/event-stream; charset=utf-8');
+  res.setHeader('Cache-Control', 'no-cache, no-transform');
+  res.setHeader('Connection', 'keep-alive');
+  res.setHeader('X-Accel-Buffering', 'no');
+  res.flushHeaders?.();
+
+  const onlineCount = incrementOnlineChat();
+  res.write(`event: hello\ndata: ${JSON.stringify({ room, onlineCount })}\n\n`);
+
+  const unsubscribe = subscribeChat((event) => {
+    try {
+      if (event.type === 'message' && event.data.room === room) {
+        res.write(`event: message\ndata: ${JSON.stringify(event.data)}\n\n`);
+      } else if (event.type === 'delete') {
+        if (!event.room || event.room === room) {
+          res.write(`event: delete\ndata: ${JSON.stringify({ id: event.id })}\n\n`);
+        }
+      }
+    } catch {
+      // Socket likely closed
+    }
+  });
+
+  const heartbeat = setInterval(() => {
+    try {
+      res.write(`: ping ${Date.now()}\n\n`);
+    } catch {
+      clearInterval(heartbeat);
+    }
+  }, 25000);
+  heartbeat.unref?.();
+
+  let closed = false;
+  const cleanup = () => {
+    if (closed) return;
+    closed = true;
+    clearInterval(heartbeat);
+    unsubscribe();
+    decrementOnlineChat();
+  };
+
+  req.on('close', cleanup);
+  req.on('error', cleanup);
+});
+
+apiRouter.post('/chat/messages', chatPostRateLimiter, async (req: Request, res: Response) => {
+  const honeypot = typeof req.body?.website === 'string' ? req.body.website.trim() : '';
+  if (honeypot.length > 0) {
+    res.status(400).json({ error: 'Cerere respinsă de filtrul anti-bot.' });
+    return;
+  }
+
+  const botSig = typeof req.body?._bot_sig === 'string' ? req.body._bot_sig.trim() : '';
+  const botJs = typeof req.body?._bot_js === 'string' ? req.body._bot_js.trim() : '';
+  const check = verifyFormBotSubmission({
+    purpose: 'chat-msg',
+    token: botSig,
+    jsProof: botJs,
+    minSeconds: 1,
+  });
+  if (!check.ok) {
+    res.status(403).json({ error: check.message });
+    return;
+  }
+
+  const rawRoom = typeof req.body?.room === 'string' ? req.body.room.trim() : 'general';
+  if (!isValidChatRoom(rawRoom)) {
+    res.status(400).json({ error: 'Cameră de chat invalidă.' });
+    return;
+  }
+
+  const authorCheck = validateAuthorName(req.body?.authorName);
+  if (!authorCheck.valid) {
+    res.status(400).json({ error: authorCheck.error });
+    return;
+  }
+
+  const msgCheck = validateCommunityText(req.body?.message, {
+    fieldLabel: 'Mesajul',
+    minLen: 2,
+    maxLen: 320,
+    preserveNewlines: false,
+  });
+  if (!msgCheck.valid) {
+    res.status(400).json({ error: msgCheck.error });
+    return;
+  }
+
+  try {
+    const ipHash = hashIpAddress(getClientIp(req));
+    const saved = await createChatMessage({
+      room: rawRoom,
+      authorName: authorCheck.sanitized,
+      message: msgCheck.sanitized,
+      ipHash,
+      isAdmin: false,
+    });
+
+    emitChatMessage(saved);
+    res.status(201).json({ ok: true, message: saved });
+  } catch (error) {
+    const message = error instanceof Error ? error.message : 'Eroare la trimiterea mesajului.';
+    res.status(500).json({ error: message });
+  }
+});
+
+// ============================================================
+// Forum Reply Helpful Upvote
+// ============================================================
+apiRouter.post('/forum/replies/:id/helpful', voteRateLimiter, async (req: Request, res: Response) => {
+  const replyId = Number(req.params['id']);
+  if (!Number.isInteger(replyId) || replyId <= 0) {
+    res.status(400).json({ error: 'ID răspuns invalid.' });
+    return;
+  }
+
+  try {
+    const ipHash = hashIpAddress(getClientIp(req));
+    const result = await upvoteForumReply({ replyId, ipHash });
+    if (!result.ok) {
+      if (result.reason === 'not_found') {
+        res.status(404).json({ error: 'Răspunsul nu a fost găsit.' });
+        return;
+      }
+      res.status(409).json({
+        error: 'Ai apreciat deja acest răspuns.',
+        helpfulCount: result.helpfulCount,
+      });
+      return;
+    }
+
+    res.json({ ok: true, helpfulCount: result.helpfulCount });
+  } catch (error) {
+    const message = error instanceof Error ? error.message : 'Eroare la votare.';
+    res.status(500).json({ error: message });
   }
 });

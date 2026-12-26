@@ -121,3 +121,20 @@ export const adminApiRateLimiter = createRateLimiter({
   message: 'Limită de cereri atinsă pentru API-ul de administrare.',
   jsonResponse: true,
 });
+
+// Max 15 mesaje chat live / 5 minute per IP
+export const chatPostRateLimiter = createRateLimiter({
+  prefix: 'chat-post',
+  limit: 15,
+  windowSeconds: 300,
+  message: 'Trimiți mesaje prea rapid. Așteaptă puțin înainte de a scrie din nou în chat.',
+  jsonResponse: true,
+});
+
+// Max 8 topicuri / răspunsuri forum / oră per IP
+export const forumPostRateLimiter = createRateLimiter({
+  prefix: 'forum-post',
+  limit: 8,
+  windowSeconds: 3600,
+  message: 'Ai atins limita de 8 postări pe oră în forum. Revino puțin mai târziu.',
+});

@@ -28,6 +28,20 @@ export interface ItemListSchema {
   items: Array<{ name: string; url: string }>;
 }
 
+export interface QaPageSchema {
+  questionTitle: string;
+  questionText: string;
+  questionAuthor: string;
+  dateCreated: string;
+  answerCount: number;
+  answers: Array<{
+    text: string;
+    author: string;
+    dateCreated: string;
+    upvoteCount: number;
+  }>;
+}
+
 export interface SeoMeta {
   title: string;
   description: string;
@@ -75,6 +89,7 @@ export function buildSeoMeta(params: {
   webApp?: WebAppSchema;
   howTo?: HowToSchema;
   itemList?: ItemListSchema;
+  qaPage?: QaPageSchema;
   dateModified?: Date | string | null;
 }): SeoMeta {
   const baseUrl = getBaseUrl(params.req);
@@ -223,6 +238,44 @@ export function buildSeoMeta(params: {
         name: it.name,
         url: toAbsoluteUrl(baseUrl, it.url),
       })),
+    });
+  }
+
+  if (params.qaPage) {
+    const mainQuestion: Record<string, unknown> = {
+      '@type': 'Question',
+      name: params.qaPage.questionTitle,
+      text: params.qaPage.questionText,
+      answerCount: params.qaPage.answerCount,
+      dateCreated: params.qaPage.dateCreated,
+      author: {
+        '@type': 'Person',
+        name: params.qaPage.questionAuthor,
+      },
+    };
+    if (params.qaPage.answers.length > 0) {
+      const sorted = [...params.qaPage.answers].sort((a, b) => b.upvoteCount - a.upvoteCount);
+      mainQuestion['acceptedAnswer'] = {
+        '@type': 'Answer',
+        text: sorted[0].text,
+        dateCreated: sorted[0].dateCreated,
+        upvoteCount: sorted[0].upvoteCount,
+        author: { '@type': 'Person', name: sorted[0].author },
+      };
+      if (sorted.length > 1) {
+        mainQuestion['suggestedAnswer'] = sorted.slice(1, 10).map((ans) => ({
+          '@type': 'Answer',
+          text: ans.text,
+          dateCreated: ans.dateCreated,
+          upvoteCount: ans.upvoteCount,
+          author: { '@type': 'Person', name: ans.author },
+        }));
+      }
+    }
+    graph.push({
+      '@type': 'QAPage',
+      '@id': `${canonical}#qapage`,
+      mainEntity: mainQuestion,
     });
   }
 

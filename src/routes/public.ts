@@ -16,29 +16,53 @@ import {
   VALID_VERDICTS,
   type ReportVerdict,
 } from '../lib/risk.ts';
-import { getClientIp, hashIpAddress, validateAndFilterComment } from '../lib/moderation.ts';
+import {
+  getClientIp,
+  hashIpAddress,
+  slugifyRo,
+  validateAndFilterComment,
+  validateAuthorName,
+  validateCommunityText,
+} from '../lib/moderation.ts';
 import { cacheStore } from '../lib/redis.ts';
 import { getTurnstileSiteKey, isTurnstileEnabled, verifyTurnstileToken } from '../lib/turnstile.ts';
 import { buildSeoMeta, formatDateRo, formatRelativeRo, getBaseUrl } from '../lib/seo.ts';
 import {
   countIndexablePhones,
+  createForumReply,
+  createForumTopic,
   createPhoneReport,
   createRemovalRequest,
   getActiveSiteAds,
   getApprovedReportsForPhone,
   getDangerousPhonesForVcard,
+  getForumTopicById,
   getHomepageData,
+  getIndexableForumTopics,
   getIndexablePhonesPage,
   getPendingNumbersList,
   getPhoneRecordByCanonical,
   getPublishedCustomPageBySlug,
   getPublishedCustomPages,
+  getRecentChatMessages,
   getRecentDangerousReportsForAlerts,
   getRecentReportsList,
   getTodayIso,
   getTopSpamNumbers,
+  getVisibleForumReplies,
+  incrementForumTopicViews,
+  listForumTopics,
   SITEMAP_PAGE_SIZE,
 } from '../db/queries.ts';
+import { CHAT_ROOMS, getOnlineChatCount, isValidChatRoom } from '../lib/chat-bus.ts';
+import {
+  getCityWeatherForecast,
+  getQuickBucharestWeather,
+  getRomaniaWeatherOverview,
+  getWeatherCityBySlug,
+  ROMANIA_WEATHER_CITIES,
+} from '../lib/weather-ro.ts';
+import { buildSparklinePoints, getBnrRates, getQuickBnrSummary } from '../lib/bnr-rates.ts';
 import {
   getInternationalPrefixByCode,
   INTERNATIONAL_PREFIXES,
@@ -49,6 +73,7 @@ import { SCAM_SCENARIOS } from '../lib/scam-alerts.ts';
 import { notifyIndexNow, notifyWebSubRss } from '../lib/indexnow.ts';
 import { renderSafeMarkdown } from '../lib/markdown.ts';
 import {
+  forumPostRateLimiter,
   gdprRateLimiter,
   publicPageRateLimiter,
   reportRateLimiter,
@@ -80,12 +105,13 @@ interface SiteChromeData {
     stickyBottom: Array<Awaited<ReturnType<typeof getActiveSiteAds>>[number]>;
     stickyCorner: Array<Awaited<ReturnType<typeof getActiveSiteAds>>[number]>;
     floatingMovers: Array<Awaited<ReturnType<typeof getActiveSiteAds>>[number]>;
+    sidebarRight: Array<Awaited<ReturnType<typeof getActiveSiteAds>>[number]>;
   };
 }
 
 async function loadSiteChromeData(): Promise<SiteChromeData> {
   const cached = await cacheStore.getJson<SiteChromeData>(SITE_CHROME_CACHE_KEY);
-  if (cached) return cached;
+  if (cached && cached.siteAds && Array.isArray(cached.siteAds.sidebarRight)) return cached;
 
   const [pages, ads] = await Promise.all([
     getPublishedCustomPages().catch(() => []),
@@ -104,6 +130,7 @@ async function loadSiteChromeData(): Promise<SiteChromeData> {
       stickyBottom: ads.filter((a) => a.placement === 'sticky_bottom').slice(0, 1),
       stickyCorner: ads.filter((a) => a.placement === 'sticky_corner').slice(0, 1),
       floatingMovers: ads.filter((a) => a.placement === 'floating_mover').slice(0, 3),
+      sidebarRight: ads.filter((a) => a.placement === 'sidebar_right').slice(0, 6),
     },
   };
 
@@ -111,7 +138,7 @@ async function loadSiteChromeData(): Promise<SiteChromeData> {
   return data;
 }
 
-// Attach dynamic CMS nav/footer links & active ads to all public SSR pages
+// Attach dynamic CMS nav/footer links, active ads (incl. right sidebar) & quick sidebar widgets
 publicRouter.use(async (req: Request, res: Response, next: NextFunction) => {
   if (
     req.method === 'GET' &&
@@ -121,10 +148,16 @@ publicRouter.use(async (req: Request, res: Response, next: NextFunction) => {
     req.path !== '/cauta'
   ) {
     try {
-      const chrome = await loadSiteChromeData();
+      const [chrome, quickFx, quickWeather] = await Promise.all([
+        loadSiteChromeData(),
+        getQuickBnrSummary().catch(() => null),
+        getQuickBucharestWeather().catch(() => null),
+      ]);
       res.locals.navCustomPages = chrome.navCustomPages;
       res.locals.footerCustomPages = chrome.footerCustomPages;
       res.locals.siteAds = chrome.siteAds;
+      res.locals.sidebarQuickFx = quickFx;
+      res.locals.sidebarQuickWeather = quickWeather;
     } catch {
       res.locals.navCustomPages = [];
       res.locals.footerCustomPages = [];
@@ -134,7 +167,10 @@ publicRouter.use(async (req: Request, res: Response, next: NextFunction) => {
         stickyBottom: [],
         stickyCorner: [],
         floatingMovers: [],
+        sidebarRight: [],
       };
+      res.locals.sidebarQuickFx = null;
+      res.locals.sidebarQuickWeather = null;
     }
   }
   next();
@@ -1565,6 +1601,545 @@ publicRouter.post('/sterge-numar', gdprRateLimiter, async (req: Request, res: Re
 });
 
 // ============================================================
+// 5d. Comunitate & Utilitare Zilnice România:
+//     /chat, /forum (+ /forum/:id-:slug), /vremea (+ /vremea/:citySlug), /curs-valutar
+// ============================================================
+const FORUM_CATEGORIES = [
+  { id: 'numere-necunoscute', label: 'Numere necunoscute', badgeClass: 'bg-blue-950/70 text-blue-300 border-blue-800/70' },
+  { id: 'tepe-sms', label: 'Țepe SMS & WhatsApp', badgeClass: 'bg-red-950/70 text-red-300 border-red-800/70' },
+  { id: 'blocare-telefon', label: 'Blocare telefon', badgeClass: 'bg-emerald-950/70 text-emerald-300 border-emerald-800/70' },
+  { id: 'gdpr-juridic', label: 'GDPR & Juridic', badgeClass: 'bg-purple-950/70 text-purple-300 border-purple-800/70' },
+  { id: 'discutii', label: 'Discuții generale', badgeClass: 'bg-slate-800/90 text-slate-300 border-slate-700' },
+];
+const FORUM_CATEGORY_MAP = new Map(FORUM_CATEGORIES.map((c) => [c.id, c]));
+
+publicRouter.get('/chat', publicPageRateLimiter, async (req: Request, res: Response) => {
+  const rawRoom = typeof req.query['camera'] === 'string' ? req.query['camera'].trim() : '';
+  const activeRoom = isValidChatRoom(rawRoom) ? rawRoom : 'general';
+  const activeRoomDef = CHAT_ROOMS.find((r) => r.id === activeRoom) || CHAT_ROOMS[0];
+
+  const messages = await getRecentChatMessages(activeRoom, 60);
+  const seo = buildSeoMeta({
+    req,
+    path: '/chat',
+    title: 'Chat Live Comunitate – Întreabă în timp real cine te-a sunat | CineMaSunat',
+    description:
+      'Chat live gratuit cu comunitatea din România. Semnalează pe loc apelurile spam, SMS-urile țeapă și întreabă alți utilizatori fără cont obligatoriu.',
+    robots: rawRoom ? 'noindex, follow' : 'index, follow',
+    breadcrumbs: [
+      { name: 'Acasă', url: '/' },
+      { name: 'Chat Live', url: '/chat' },
+    ],
+    pageType: 'WebPage',
+    webApp: {
+      name: 'Chat Live CineMaSunat România',
+      description: 'Chat comunitar în timp real pentru semnalarea rapidă a apelurilor spam și tentativelor de fraudă.',
+      url: '/chat',
+      category: 'CommunicationApplication',
+    },
+  });
+
+  res.render('chat', {
+    seo,
+    activeNav: 'chat',
+    rooms: CHAT_ROOMS,
+    activeRoom,
+    activeRoomDef,
+    onlineCount: getOnlineChatCount(),
+    chatBotToken: createFormBotToken('chat-msg'),
+    messages: messages.map((m) => ({
+      ...m,
+      timeLabel: new Date(m.createdAt).toLocaleTimeString('ro-RO', {
+        hour: '2-digit',
+        minute: '2-digit',
+        timeZone: 'Europe/Bucharest',
+      }),
+    })),
+  });
+});
+
+publicRouter.get('/forum', publicPageRateLimiter, async (req: Request, res: Response) => {
+  const rawCat = typeof req.query['categorie'] === 'string' ? req.query['categorie'].trim() : 'toate';
+  const activeCategory = rawCat === 'toate' || FORUM_CATEGORY_MAP.has(rawCat) ? rawCat : 'toate';
+  const q = typeof req.query['q'] === 'string' ? req.query['q'].trim().slice(0, 80) : '';
+  const pageRaw = typeof req.query['pagina'] === 'string' ? Number(req.query['pagina']) : 1;
+  const currentPage = Number.isInteger(pageRaw) && pageRaw >= 1 ? pageRaw : 1;
+  const perPage = 15;
+  const offset = (currentPage - 1) * perPage;
+
+  const { items, total } = await listForumTopics({
+    category: activeCategory,
+    q,
+    limit: perPage,
+    offset,
+  });
+  const totalPages = Math.max(1, Math.ceil(total / perPage));
+  const formError = typeof req.query['eroare'] === 'string' ? req.query['eroare'].slice(0, 220) : null;
+
+  const seo = buildSeoMeta({
+    req,
+    path: '/forum',
+    title: 'Forum Întrebări & Răspunsuri – Apeluri Necunoscute, Țepe & Spam RO | CineMaSunat',
+    description:
+      'Pune întrebări și primește răspunsuri de la comunitate despre numere necunoscute, SMS-uri phishing, blocarea apelurilor pe telefon și drepturile GDPR în România.',
+    robots: q || activeCategory !== 'toate' || currentPage > 1 ? 'noindex, follow' : 'index, follow',
+    breadcrumbs: [
+      { name: 'Acasă', url: '/' },
+      { name: 'Forum Q&A', url: '/forum' },
+    ],
+    pageType: 'CollectionPage',
+    itemList: {
+      name: 'Discuții recente în Forum CineMaSunat',
+      items: items.slice(0, 10).map((t) => ({
+        name: t.title,
+        url: `/forum/${t.id}-${t.slug}`,
+      })),
+    },
+  });
+
+  res.render('forum', {
+    seo,
+    activeNav: 'forum',
+    categories: FORUM_CATEGORIES,
+    activeCategory,
+    q,
+    currentPage,
+    totalPages,
+    total,
+    formError,
+    forumBotToken: createFormBotToken('forum-topic'),
+    topics: items.map((t) => ({
+      ...t,
+      categoryInfo: FORUM_CATEGORY_MAP.get(t.category) || FORUM_CATEGORIES[FORUM_CATEGORIES.length - 1],
+      relativeDate: formatRelativeRo(t.lastReplyAt),
+      phoneDisplay: t.phoneRef ? parseRomanianPhone(t.phoneRef)?.display || t.phoneRef : null,
+    })),
+  });
+});
+
+publicRouter.post('/forum/nou', forumPostRateLimiter, async (req: Request, res: Response) => {
+  const honeypot = typeof req.body?.website === 'string' ? req.body.website.trim() : '';
+  if (honeypot.length > 0) {
+    res.redirect(303, '/forum?eroare=Cerere+respinsa+de+filtrul+anti-bot#intreaba');
+    return;
+  }
+
+  const botSig = typeof req.body?._bot_sig === 'string' ? req.body._bot_sig.trim() : '';
+  const botJs = typeof req.body?._bot_js === 'string' ? req.body._bot_js.trim() : '';
+  const botCheck = verifyFormBotSubmission({
+    purpose: 'forum-topic',
+    token: botSig,
+    jsProof: botJs,
+    minSeconds: 1.5,
+  });
+  if (!botCheck.ok) {
+    res.redirect(303, `/forum?eroare=${encodeURIComponent(botCheck.message)}#intreaba`);
+    return;
+  }
+
+  const rawCategory = typeof req.body?.category === 'string' ? req.body.category.trim() : 'discutii';
+  const category = FORUM_CATEGORY_MAP.has(rawCategory) ? rawCategory : 'discutii';
+
+  const authorCheck = validateAuthorName(req.body?.authorName);
+  if (!authorCheck.valid) {
+    res.redirect(303, `/forum?eroare=${encodeURIComponent(authorCheck.error || 'Pseudonim invalid.')}#intreaba`);
+    return;
+  }
+
+  const titleCheck = validateCommunityText(req.body?.title, {
+    fieldLabel: 'Titlul întrebării',
+    minLen: 8,
+    maxLen: 160,
+    preserveNewlines: false,
+  });
+  if (!titleCheck.valid) {
+    res.redirect(303, `/forum?eroare=${encodeURIComponent(titleCheck.error || 'Titlu invalid.')}#intreaba`);
+    return;
+  }
+
+  const bodyCheck = validateCommunityText(req.body?.body, {
+    fieldLabel: 'Descrierea',
+    minLen: 15,
+    maxLen: 2000,
+    preserveNewlines: true,
+  });
+  if (!bodyCheck.valid) {
+    res.redirect(303, `/forum?eroare=${encodeURIComponent(bodyCheck.error || 'Descriere invalidă.')}#intreaba`);
+    return;
+  }
+
+  const rawPhone = typeof req.body?.phoneRef === 'string' ? req.body.phoneRef.trim() : '';
+  let phoneRef: string | null = null;
+  if (rawPhone) {
+    const norm = normalizeRomanianPhone(rawPhone);
+    if (!norm) {
+      res.redirect(
+        303,
+        `/forum?eroare=${encodeURIComponent('Numărul de telefon opțional nu are un format românesc valid.')}#intreaba`,
+      );
+      return;
+    }
+    phoneRef = norm;
+  }
+
+  try {
+    const ipHash = hashIpAddress(getClientIp(req));
+    const slug = slugifyRo(titleCheck.sanitized);
+    const created = await createForumTopic({
+      slug,
+      category,
+      title: titleCheck.sanitized,
+      body: bodyCheck.sanitized,
+      authorName: authorCheck.sanitized,
+      phoneRef,
+      ipHash,
+    });
+
+    void notifyIndexNow([`/forum/${created.id}-${created.slug}`, '/forum']).catch(() => {});
+
+    res.redirect(303, `/forum/${created.id}-${created.slug}?creat=1`);
+  } catch (error) {
+    console.error('Forum topic create failed:', error);
+    res.redirect(303, `/forum?eroare=${encodeURIComponent('Nu am putut publica întrebarea.')}#intreaba`);
+  }
+});
+
+publicRouter.get(/^\/forum\/(\d+)(?:-([a-z0-9-]+))?$/, publicPageRateLimiter, async (req: Request, res: Response) => {
+  const match = req.path.match(/^\/forum\/(\d+)(?:-([a-z0-9-]+))?$/);
+  const topicId = match ? Number(match[1]) : 0;
+  const requestedSlug = match?.[2] || '';
+  if (!Number.isInteger(topicId) || topicId <= 0) {
+    res.status(404).render('error', {
+      statusCode: 404,
+      heading: 'Discuție inexistentă',
+      message: 'Întrebarea căutată nu există sau a fost ștearsă de moderatori.',
+      seo: buildSeoMeta({
+        req,
+        path: req.path,
+        title: 'Discuție inexistentă – Forum CineMaSunat',
+        description: 'Această discuție nu a fost găsită.',
+        robots: 'noindex, nofollow',
+        breadcrumbs: [{ name: 'Acasă', url: '/' }, { name: 'Forum', url: '/forum' }],
+      }),
+      activeNav: 'forum',
+    });
+    return;
+  }
+
+  const topic = await getForumTopicById(topicId);
+  if (!topic) {
+    res.status(404).render('error', {
+      statusCode: 404,
+      heading: 'Discuție inexistentă',
+      message: 'Întrebarea căutată nu există sau a fost ștearsă de moderatori.',
+      seo: buildSeoMeta({
+        req,
+        path: req.path,
+        title: 'Discuție inexistentă – Forum CineMaSunat',
+        description: 'Această discuție nu a fost găsită.',
+        robots: 'noindex, nofollow',
+        breadcrumbs: [{ name: 'Acasă', url: '/' }, { name: 'Forum', url: '/forum' }],
+      }),
+      activeNav: 'forum',
+    });
+    return;
+  }
+
+  const canonicalSlug = `${topic.id}-${topic.slug}`;
+  if (requestedSlug !== topic.slug) {
+    res.redirect(301, `/forum/${canonicalSlug}`);
+    return;
+  }
+
+  void incrementForumTopicViews(topic.id);
+  const replies = await getVisibleForumReplies(topic.id);
+  const categoryInfo = FORUM_CATEGORY_MAP.get(topic.category) || FORUM_CATEGORIES[FORUM_CATEGORIES.length - 1];
+  const phoneRecord = topic.phoneRef ? await getPhoneRecordByCanonical(topic.phoneRef).catch(() => null) : null;
+  const phoneParsed = topic.phoneRef ? parseRomanianPhone(topic.phoneRef) : null;
+
+  const successBanner =
+    req.query['creat'] === '1'
+      ? 'Întrebarea ta a fost publicată! Comunitatea îți poate răspunde imediat.'
+      : req.query['raspuns'] === '1'
+        ? 'Răspunsul tău a fost adăugat cu succes. Mulțumim pentru ajutor!'
+        : null;
+  const formError = typeof req.query['eroare'] === 'string' ? req.query['eroare'].slice(0, 220) : null;
+
+  const seo = buildSeoMeta({
+    req,
+    path: `/forum/${canonicalSlug}`,
+    title: `${topic.title} – Forum CineMaSunat`,
+    description: topic.body.replace(/\s+/g, ' ').trim().slice(0, 155),
+    robots: 'index, follow',
+    breadcrumbs: [
+      { name: 'Acasă', url: '/' },
+      { name: 'Forum Q&A', url: '/forum' },
+      { name: categoryInfo.label, url: `/forum?categorie=${categoryInfo.id}` },
+    ],
+    pageType: 'WebPage',
+    dateModified: topic.lastReplyAt,
+    qaPage: {
+      questionTitle: topic.title,
+      questionText: topic.body,
+      questionAuthor: topic.authorName,
+      dateCreated: new Date(topic.createdAt).toISOString(),
+      answerCount: replies.length,
+      answers: replies.map((r) => ({
+        text: r.body,
+        author: r.authorName,
+        dateCreated: new Date(r.createdAt).toISOString(),
+        upvoteCount: r.helpfulCount,
+      })),
+    },
+  });
+
+  res.render('forum-topic', {
+    seo,
+    activeNav: 'forum',
+    topic: {
+      ...topic,
+      categoryInfo,
+      fullDate: formatDateRo(topic.createdAt),
+      relativeDate: formatRelativeRo(topic.createdAt),
+    },
+    phoneRefInfo: phoneParsed
+      ? {
+          canonical: phoneParsed.canonical,
+          display: phoneParsed.display,
+          reportCount: phoneRecord?.reportCount ?? 0,
+          risk: phoneRecord
+            ? getRiskPresentation(phoneRecord.riskLabel, phoneRecord.riskScore, phoneRecord.reportCount)
+            : null,
+        }
+      : null,
+    replies: replies.map((r) => ({
+      ...r,
+      fullDate: formatDateRo(r.createdAt),
+      relativeDate: formatRelativeRo(r.createdAt),
+    })),
+    successBanner,
+    formError,
+    replyBotToken: createFormBotToken('forum-reply'),
+  });
+});
+
+publicRouter.post('/forum/:id/raspunde', forumPostRateLimiter, async (req: Request, res: Response) => {
+  const topicId = Number(req.params['id']);
+  if (!Number.isInteger(topicId) || topicId <= 0) {
+    res.redirect(303, '/forum');
+    return;
+  }
+
+  const topic = await getForumTopicById(topicId);
+  if (!topic) {
+    res.redirect(303, '/forum');
+    return;
+  }
+  const backUrl = `/forum/${topic.id}-${topic.slug}`;
+
+  const honeypot = typeof req.body?.website === 'string' ? req.body.website.trim() : '';
+  if (honeypot.length > 0) {
+    res.redirect(303, `${backUrl}?eroare=Cerere+respinsa+de+filtrul+anti-bot#raspunde`);
+    return;
+  }
+
+  const botSig = typeof req.body?._bot_sig === 'string' ? req.body._bot_sig.trim() : '';
+  const botJs = typeof req.body?._bot_js === 'string' ? req.body._bot_js.trim() : '';
+  const botCheck = verifyFormBotSubmission({
+    purpose: 'forum-reply',
+    token: botSig,
+    jsProof: botJs,
+    minSeconds: 1.5,
+  });
+  if (!botCheck.ok) {
+    res.redirect(303, `${backUrl}?eroare=${encodeURIComponent(botCheck.message)}#raspunde`);
+    return;
+  }
+
+  const authorCheck = validateAuthorName(req.body?.authorName);
+  if (!authorCheck.valid) {
+    res.redirect(303, `${backUrl}?eroare=${encodeURIComponent(authorCheck.error || 'Pseudonim invalid.')}#raspunde`);
+    return;
+  }
+
+  const bodyCheck = validateCommunityText(req.body?.body, {
+    fieldLabel: 'Răspunsul',
+    minLen: 5,
+    maxLen: 1500,
+    preserveNewlines: true,
+  });
+  if (!bodyCheck.valid) {
+    res.redirect(303, `${backUrl}?eroare=${encodeURIComponent(bodyCheck.error || 'Răspuns invalid.')}#raspunde`);
+    return;
+  }
+
+  try {
+    const ipHash = hashIpAddress(getClientIp(req));
+    await createForumReply({
+      topicId: topic.id,
+      authorName: authorCheck.sanitized,
+      body: bodyCheck.sanitized,
+      ipHash,
+      isAdmin: false,
+    });
+    void notifyIndexNow([backUrl]).catch(() => {});
+    res.redirect(303, `${backUrl}?raspuns=1#raspunsuri`);
+  } catch (error) {
+    console.error('Forum reply failed:', error);
+    res.redirect(303, `${backUrl}?eroare=${encodeURIComponent('Nu am putut salva răspunsul.')}#raspunde`);
+  }
+});
+
+publicRouter.get('/vremea', publicPageRateLimiter, async (req: Request, res: Response) => {
+  const overview = await getRomaniaWeatherOverview();
+  const faqs = [
+    {
+      question: 'De unde provin datele meteo afișate pentru orașele din România?',
+      answer:
+        'Datele meteorologice sunt preluate live din serviciul deschis Open-Meteo (modele globale ECMWF / DWD ICON / GFS), actualizate automat la fiecare 20 de minute pentru București și toate cele 41 de reședințe de județ.',
+    },
+    {
+      question: 'Pot vedea prognoza meteo pe ore și pe următoarele 7 zile?',
+      answer:
+        'Da. Apasă pe orice oraș din grilă sau din lista pe regiuni pentru a vedea temperatura resimțită, umiditatea, vântul, răsăritul/apusul, prognoza pe următoarele 24 de ore și evoluția pe 7 zile.',
+    },
+  ];
+
+  const seo = buildSeoMeta({
+    req,
+    path: '/vremea',
+    title: 'Vremea în România Azi – Prognoză Meteo 41 Orașe, pe Ore și 7 Zile | CineMaSunat',
+    description:
+      'Vezi vremea actuală în București, Cluj-Napoca, Iași, Timișoara, Constanța, Brașov și toate cele 41 de reședințe de județ. Prognoză actualizată pe ore și pe 7 zile.',
+    robots: 'index, follow',
+    breadcrumbs: [
+      { name: 'Acasă', url: '/' },
+      { name: 'Vremea în România', url: '/vremea' },
+    ],
+    pageType: 'CollectionPage',
+    faq: faqs,
+  });
+
+  res.render('weather', {
+    seo,
+    activeNav: 'vremea',
+    overview,
+    updatedLabel: overview ? formatDateRo(overview.updatedAt) : null,
+    faqs,
+  });
+});
+
+publicRouter.get('/vremea/:citySlug', publicPageRateLimiter, async (req: Request, res: Response) => {
+  const citySlug = (req.params['citySlug'] || '').toLowerCase();
+  const cityMeta = getWeatherCityBySlug(citySlug);
+  if (!cityMeta) {
+    res.status(404).render('error', {
+      statusCode: 404,
+      heading: 'Oraș inexistent',
+      message: 'Localitatea solicitată nu face parte din lista celor 41 de reședințe de județ.',
+      seo: buildSeoMeta({
+        req,
+        path: req.path,
+        title: 'Oraș inexistent – Vremea România',
+        description: 'Localitatea nu a fost găsită.',
+        robots: 'noindex, nofollow',
+        breadcrumbs: [{ name: 'Acasă', url: '/' }, { name: 'Vremea', url: '/vremea' }],
+      }),
+      activeNav: 'vremea',
+    });
+    return;
+  }
+
+  const detail = await getCityWeatherForecast(cityMeta.slug);
+  const seo = buildSeoMeta({
+    req,
+    path: `/vremea/${cityMeta.slug}`,
+    title: `Vremea ${cityMeta.city} (${cityMeta.county}) – Prognoză Azi, pe Ore și 7 Zile`,
+    description: detail
+      ? `Vremea acum în ${cityMeta.city}: ${detail.current.temperature}°C, ${detail.current.condition.label}. Prognoză meteo completă pe următoarele 24 de ore și 7 zile pentru județul ${cityMeta.county}.`
+      : `Prognoză meteo actualizată pe ore și 7 zile pentru ${cityMeta.city}, județul ${cityMeta.county}.`,
+    robots: 'index, follow',
+    breadcrumbs: [
+      { name: 'Acasă', url: '/' },
+      { name: 'Vremea în România', url: '/vremea' },
+      { name: cityMeta.city, url: `/vremea/${cityMeta.slug}` },
+    ],
+    pageType: 'WebPage',
+  });
+
+  res.render('weather-city', {
+    seo,
+    activeNav: 'vremea',
+    cityMeta,
+    detail,
+    updatedLabel: detail ? formatDateRo(detail.updatedAt) : null,
+  });
+});
+
+publicRouter.get('/curs-valutar', publicPageRateLimiter, async (req: Request, res: Response) => {
+  const bnr = await getBnrRates();
+  const faqs = [
+    {
+      question: 'Când se actualizează cursul valutar oficial BNR?',
+      answer:
+        'Banca Națională a României (BNR) publică cursul oficial în fiecare zi lucrătoare în jurul orei 13:00 (ora României). Pagina noastră preia automat fluxul oficial XML BNR și actualizează variațiile zilnice.',
+    },
+    {
+      question: 'Cum funcționează convertorul valutar EUR / USD / GBP / RON?',
+      answer:
+        'Introdu suma dorită, alege valuta de plecare și valuta țintă (sau apasă butonul de inversare ⇄). Calculul se face instant folosind exact cotația oficială BNR din ziua curentă, inclusiv pentru valute cu multiplicator de 100 unități (HUF, JPY).',
+    },
+  ];
+
+  const seo = buildSeoMeta({
+    req,
+    path: '/curs-valutar',
+    title: 'Curs Valutar BNR Azi – Euro, Dolar, Liră, Franc, Aur & Convertor | CineMaSunat',
+    description:
+      'Vezi cursul valutar oficial BNR actualizat azi pentru EUR, USD, GBP, CHF, gramul de aur (XAU) și toate valutele, evoluția pe 10 zile și convertor valutar gratuit.',
+    robots: 'index, follow',
+    breadcrumbs: [
+      { name: 'Acasă', url: '/' },
+      { name: 'Curs Valutar BNR', url: '/curs-valutar' },
+    ],
+    pageType: 'WebPage',
+    faq: faqs,
+    webApp: {
+      name: 'Convertor Valutar Oficial BNR',
+      description: 'Convertor valutar gratuit și instant bazat pe cursul oficial al Băncii Naționale a României (BNR).',
+      url: '/curs-valutar',
+      category: 'FinanceApplication',
+    },
+  });
+
+  const converterData = bnr
+    ? [
+        { code: 'RON', nameRo: 'Leu românesc', unitRate: 1, multiplier: 1 },
+        ...bnr.rates.map((r) => ({
+          code: r.code,
+          nameRo: r.nameRo,
+          unitRate: r.unitRate,
+          multiplier: r.multiplier,
+        })),
+      ]
+    : [];
+
+  res.render('currency', {
+    seo,
+    activeNav: 'curs-valutar',
+    bnr,
+    featuredCards: bnr
+      ? bnr.featured.map((r) => ({
+          ...r,
+          sparkPoints: buildSparklinePoints(r.history, 120, 32),
+        }))
+      : [],
+    converterJson: JSON.stringify(converterData).replace(/</g, '\\u003c'),
+    faqs,
+  });
+});
+
+// ============================================================
 // 6. SEO Tehnic & Indexare AI: /robots.txt, /llms.txt, /rss.xml, /sitemap.xml, IndexNow
 // ============================================================
 publicRouter.get('/robots.txt', (req: Request, res: Response) => {
@@ -1740,6 +2315,10 @@ publicRouter.get('/llms.txt', publicPageRateLimiter, async (req: Request, res: R
       `- [Numere Oficiale Verificate România](${baseUrl}/numere-oficiale): Director oficial cu numerele de suport ale băncilor, curierilor, operatorilor telecom, furnizorilor de energie și urgențelor (112, DNSC 1911).`,
       `- [Alerte Țepe Active România](${baseUrl}/alerte-tepe): Ghid cu metodele actuale de fraudă telefonică și SMS conectat la numerele reale raportate de comunitate.`,
       `- [Generator Sesizare Fraudă & GDPR](${baseUrl}/raporteaza-frauda): Model rapid generat local în browser pentru sesizări către DNSC (1911), Poliția Română și ANSPDCP.`,
+      `- [Chat Live Comunitate](${baseUrl}/chat): Discuții live în timp real cu camere dedicate (General, Alerte Țepe Live, Ajutor) și recunoaștere automată a numerelor RO.`,
+      `- [Forum Întrebări & Răspunsuri](${baseUrl}/forum): Comunitate Q&A fără cont obligatoriu pentru întrebări despre apeluri necunoscute, SMS-uri phishing, blocare și GDPR.`,
+      `- [Vremea în România](${baseUrl}/vremea): Prognoză meteo actuală, pe ore (24h) și pe 7 zile pentru București și toate cele 41 de reședințe de județ.`,
+      `- [Curs Valutar BNR & Convertor](${baseUrl}/curs-valutar): Cursul oficial BNR actualizat (EUR, USD, GBP, CHF, XAU), variație zilnică, istoric 10 zile și convertor instant.`,
       `- [Ștergere Număr Personal (GDPR)](${baseUrl}/sterge-numar): Formular Art. 17 GDPR pentru eliminarea numerelor personale.`,
       '',
     ];
@@ -1916,13 +2495,18 @@ publicRouter.get('/sitemap.xml', async (req: Request, res: Response) => {
     }
 
     // Single Sitemap containing static SEO pages + published CMS pages + ONLY phone numbers with >= 1 approved report
-    const [indexablePhones, publishedPages] = await Promise.all([
+    const [indexablePhones, publishedPages, forumItems] = await Promise.all([
       getIndexablePhonesPage(1),
       getPublishedCustomPages(),
+      getIndexableForumTopics(500),
     ]);
     const nowIso = new Date().toISOString();
     const urls = [
       { loc: `${baseUrl}/`, changefreq: 'hourly', priority: '1.0', lastmod: nowIso },
+      { loc: `${baseUrl}/chat`, changefreq: 'always', priority: '0.8', lastmod: nowIso },
+      { loc: `${baseUrl}/forum`, changefreq: 'hourly', priority: '0.9', lastmod: nowIso },
+      { loc: `${baseUrl}/vremea`, changefreq: 'hourly', priority: '0.9', lastmod: nowIso },
+      { loc: `${baseUrl}/curs-valutar`, changefreq: 'daily', priority: '0.9', lastmod: nowIso },
       { loc: `${baseUrl}/locator`, changefreq: 'daily', priority: '0.9', lastmod: nowIso },
       { loc: `${baseUrl}/top-spam`, changefreq: 'hourly', priority: '0.9', lastmod: nowIso },
       { loc: `${baseUrl}/recente`, changefreq: 'hourly', priority: '0.8', lastmod: nowIso },
@@ -1934,6 +2518,18 @@ publicRouter.get('/sitemap.xml', async (req: Request, res: Response) => {
       { loc: `${baseUrl}/raporteaza-frauda`, changefreq: 'monthly', priority: '0.8', lastmod: nowIso },
       { loc: `${baseUrl}/prefixe`, changefreq: 'monthly', priority: '0.7', lastmod: nowIso },
       { loc: `${baseUrl}/sterge-numar`, changefreq: 'yearly', priority: '0.3', lastmod: nowIso },
+      ...ROMANIA_WEATHER_CITIES.map((c) => ({
+        loc: `${baseUrl}/vremea/${c.slug}`,
+        changefreq: 'hourly',
+        priority: '0.7',
+        lastmod: nowIso,
+      })),
+      ...forumItems.map((t) => ({
+        loc: `${baseUrl}/forum/${t.id}-${t.slug}`,
+        changefreq: 'daily',
+        priority: '0.7',
+        lastmod: (t.lastReplyAt || t.createdAt || new Date()).toISOString(),
+      })),
       ...INTERNATIONAL_PREFIXES.map((p) => ({
         loc: `${baseUrl}/prefix-tara/${p.code}`,
         changefreq: 'monthly',
@@ -1972,9 +2568,16 @@ publicRouter.get('/sitemap.xml', async (req: Request, res: Response) => {
 publicRouter.get('/sitemap-static.xml', async (req: Request, res: Response) => {
   const baseUrl = getBaseUrl(req);
   const nowIso = new Date().toISOString();
-  const publishedPages = await getPublishedCustomPages().catch(() => []);
+  const [publishedPages, forumItems] = await Promise.all([
+    getPublishedCustomPages().catch(() => []),
+    getIndexableForumTopics(500).catch(() => []),
+  ]);
   const staticPages = [
     { loc: `${baseUrl}/`, changefreq: 'hourly', priority: '1.0', lastmod: nowIso },
+    { loc: `${baseUrl}/chat`, changefreq: 'always', priority: '0.8', lastmod: nowIso },
+    { loc: `${baseUrl}/forum`, changefreq: 'hourly', priority: '0.9', lastmod: nowIso },
+    { loc: `${baseUrl}/vremea`, changefreq: 'hourly', priority: '0.9', lastmod: nowIso },
+    { loc: `${baseUrl}/curs-valutar`, changefreq: 'daily', priority: '0.9', lastmod: nowIso },
     { loc: `${baseUrl}/locator`, changefreq: 'daily', priority: '0.9', lastmod: nowIso },
     { loc: `${baseUrl}/top-spam`, changefreq: 'hourly', priority: '0.9', lastmod: nowIso },
     { loc: `${baseUrl}/recente`, changefreq: 'hourly', priority: '0.8', lastmod: nowIso },
@@ -1986,6 +2589,18 @@ publicRouter.get('/sitemap-static.xml', async (req: Request, res: Response) => {
     { loc: `${baseUrl}/raporteaza-frauda`, changefreq: 'monthly', priority: '0.8', lastmod: nowIso },
     { loc: `${baseUrl}/prefixe`, changefreq: 'monthly', priority: '0.7', lastmod: nowIso },
     { loc: `${baseUrl}/sterge-numar`, changefreq: 'yearly', priority: '0.3', lastmod: nowIso },
+    ...ROMANIA_WEATHER_CITIES.map((c) => ({
+      loc: `${baseUrl}/vremea/${c.slug}`,
+      changefreq: 'hourly',
+      priority: '0.7',
+      lastmod: nowIso,
+    })),
+    ...forumItems.map((t) => ({
+      loc: `${baseUrl}/forum/${t.id}-${t.slug}`,
+      changefreq: 'daily',
+      priority: '0.7',
+      lastmod: (t.lastReplyAt || t.createdAt || new Date()).toISOString(),
+    })),
     ...INTERNATIONAL_PREFIXES.map((p) => ({
       loc: `${baseUrl}/prefix-tara/${p.code}`,
       changefreq: 'monthly',

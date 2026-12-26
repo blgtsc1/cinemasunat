@@ -220,6 +220,77 @@ export const siteAds = pgTable(
   (table) => [index('idx_site_ads_active_placement').on(table.isActive, table.placement)],
 );
 
+export const chatMessages = pgTable(
+  'chat_messages',
+  {
+    id: serial('id').primaryKey(),
+    room: varchar('room', { length: 32 }).notNull().default('general'),
+    authorName: varchar('author_name', { length: 40 }).notNull(),
+    message: text('message').notNull(),
+    ipHash: varchar('ip_hash', { length: 64 }).notNull(),
+    isAdmin: boolean('is_admin').notNull().default(false),
+    status: varchar('status', { length: 16 }).notNull().default('visible'),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [index('idx_chat_messages_room_status_id').on(table.room, table.status, table.id)],
+);
+
+export const forumTopics = pgTable(
+  'forum_topics',
+  {
+    id: serial('id').primaryKey(),
+    slug: varchar('slug', { length: 140 }).notNull(),
+    category: varchar('category', { length: 40 }).notNull().default('discutii'),
+    title: varchar('title', { length: 180 }).notNull(),
+    body: text('body').notNull(),
+    authorName: varchar('author_name', { length: 40 }).notNull(),
+    phoneRef: varchar('phone_ref', { length: 20 }),
+    ipHash: varchar('ip_hash', { length: 64 }).notNull(),
+    viewsCount: integer('views_count').notNull().default(0),
+    repliesCount: integer('replies_count').notNull().default(0),
+    isPinned: boolean('is_pinned').notNull().default(false),
+    isSolved: boolean('is_solved').notNull().default(false),
+    status: varchar('status', { length: 16 }).notNull().default('visible'),
+    lastReplyAt: timestamp('last_reply_at', { withTimezone: true }).defaultNow().notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [
+    index('idx_forum_topics_list').on(table.status, table.isPinned, table.lastReplyAt),
+    index('idx_forum_topics_category').on(table.category, table.status, table.lastReplyAt),
+  ],
+);
+
+export const forumReplies = pgTable(
+  'forum_replies',
+  {
+    id: serial('id').primaryKey(),
+    topicId: integer('topic_id')
+      .notNull()
+      .references(() => forumTopics.id, { onDelete: 'cascade' }),
+    authorName: varchar('author_name', { length: 40 }).notNull(),
+    body: text('body').notNull(),
+    ipHash: varchar('ip_hash', { length: 64 }).notNull(),
+    helpfulCount: integer('helpful_count').notNull().default(0),
+    isAdmin: boolean('is_admin').notNull().default(false),
+    status: varchar('status', { length: 16 }).notNull().default('visible'),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [index('idx_forum_replies_topic_status').on(table.topicId, table.status, table.createdAt)],
+);
+
+export const forumReplyVotes = pgTable(
+  'forum_reply_votes',
+  {
+    id: serial('id').primaryKey(),
+    replyId: integer('reply_id')
+      .notNull()
+      .references(() => forumReplies.id, { onDelete: 'cascade' }),
+    ipHash: varchar('ip_hash', { length: 64 }).notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [uniqueIndex('uq_forum_reply_votes_reply_ip').on(table.replyId, table.ipHash)],
+);
+
 export const phoneNumbersRelations = relations(phoneNumbers, ({ many }) => ({
   reports: many(reports),
 }));
@@ -236,5 +307,24 @@ export const reportVotesRelations = relations(reportVotes, ({ one }) => ({
   report: one(reports, {
     fields: [reportVotes.reportId],
     references: [reports.id],
+  }),
+}));
+
+export const forumTopicsRelations = relations(forumTopics, ({ many }) => ({
+  replies: many(forumReplies),
+}));
+
+export const forumRepliesRelations = relations(forumReplies, ({ one, many }) => ({
+  topic: one(forumTopics, {
+    fields: [forumReplies.topicId],
+    references: [forumTopics.id],
+  }),
+  votes: many(forumReplyVotes),
+}));
+
+export const forumReplyVotesRelations = relations(forumReplyVotes, ({ one }) => ({
+  reply: one(forumReplies, {
+    fields: [forumReplyVotes.replyId],
+    references: [forumReplies.id],
   }),
 }));

@@ -26,6 +26,10 @@
 - [Numere Oficiale Verificate România](https://cinemasunat.online/numere-oficiale): Director verificat cu 30 de numere oficiale (bănci, curieri, telecom, energie, sănătate, transport, urgențe `112` și DNSC `1911`).
 - [Alerte Țepe Active România](https://cinemasunat.online/alerte-tepe): Ghid actualizat al metodelor de fraudă telefonică și SMS (DNSC & Poliția Română), conectat live cu numerele raportate.
 - [Generator Sesizare Fraudă & GDPR](https://cinemasunat.online/raporteaza-frauda): Generator local în browser pentru sesizări către DNSC (`1911`), Poliția Română, ANSPDCP (GDPR) și operatori telecom.
+- [Chat Live Comunitate](https://cinemasunat.online/chat): Discuții în timp real cu camere dedicate (`General`, `Alerte Țepe Live`, `Ajutor`) și recunoaștere automată a numerelor românești.
+- [Forum Întrebări & Răspunsuri](https://cinemasunat.online/forum): Comunitate Q&A fără cont obligatoriu pentru întrebări despre apeluri necunoscute, SMS-uri phishing, blocare și GDPR.
+- [Vremea în România](https://cinemasunat.online/vremea): Prognoză meteo actuală, pe ore (24h) și pe 7 zile pentru București și toate cele 41 de reședințe de județ.
+- [Curs Valutar BNR & Convertor](https://cinemasunat.online/curs-valutar): Cursul oficial BNR actualizat (EUR, USD, GBP, CHF, XAU și toate valutele), evoluție 10 zile și convertor valutar instant.
 - [Prefixe Telefonice România](https://cinemasunat.online/prefixe): Ghid complet ANCOM cu județe, operatori mobili și numere speciale.
 - [Ștergere Număr Personal (GDPR)](https://cinemasunat.online/sterge-numar): Formular Art. 17 GDPR pentru eliminarea numerelor personale.
 - [Flux RSS 2.0](https://cinemasunat.online/rss.xml): Feed XML cu ultimele raportări aprobate.
