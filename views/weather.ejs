@@ -35,7 +35,7 @@
           Temperaturi actuale, viteza vântului, șanse de precipitații și prognoză pe ore (24h) și 7 zile pentru București și toate reședințele de județ.
         </p>
         <% if (updatedLabel) { %>
-        <p class="mt-2 text-xs text-slate-500">Actualizat: <span class="text-slate-300"><%= updatedLabel %></span> · Sursa: Open-Meteo (ECMWF / ICON)</p>
+        <p class="mt-2 text-xs text-slate-400">Actualizat: <span class="text-slate-200"><%= updatedLabel %></span> · Sursa: Open-Meteo (ECMWF / ICON)</p>
         <% } %>
 
         <div class="mt-6 max-w-md">
@@ -44,7 +44,7 @@
             id="weather-city-filter"
             type="search"
             placeholder="Filtrează oraș sau județ (ex: Cluj, Iași, Brașov)..."
-            class="w-full h-11 px-4 rounded-xl border border-slate-700 bg-[#060913]/90 text-white text-sm placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-sky-500"
+            class="w-full h-11 px-4 rounded-xl border border-slate-700 bg-[#060913]/90 text-white text-sm placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-sky-500"
           />
         </div>
       </div>
@@ -58,8 +58,12 @@
       <p class="mt-1 text-sm text-slate-400">Reîncearcă peste câteva momente.</p>
     </div>
     <% } else { %>
+      <p id="weather-no-results" class="hidden cms-card rounded-2xl p-6 text-center text-sm text-slate-300">
+        Nu a fost găsit niciun oraș pentru căutarea introdusă.
+      </p>
+
       <!-- Major Cities Grid -->
-      <div>
+      <div data-weather-major-section>
         <h2 class="font-display text-xl font-bold text-white">Principalele orașe din România</h2>
         <div class="mt-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           <% overview.majorCities.forEach(function (c) { %>
@@ -91,10 +95,10 @@
       </div>
 
       <!-- All 41 Cities Grouped by Region -->
-      <div class="space-y-6">
+      <div class="space-y-6" data-weather-regions-section>
         <h2 class="font-display text-xl font-bold text-white">Toate cele 41 reședințe de județ (pe regiuni)</h2>
         <% overview.regions.forEach(function (reg) { %>
-        <div class="cms-card rounded-2xl p-5">
+        <div class="cms-card rounded-2xl p-5" data-weather-region>
           <h3 class="text-sm font-bold uppercase tracking-wider text-sky-300"><%= reg.name %></h3>
           <div class="mt-3 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
             <% reg.cities.forEach(function (c) { %>

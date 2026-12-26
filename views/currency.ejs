@@ -21,9 +21,9 @@
           Cotații oficiale actualizate pentru Euro, Dolar american, Liră sterlină, Franc elvețian, Gramul de aur (XAU) și toate valutele publicate de BNR.
         </p>
         <% if (bnr) { %>
-        <p class="mt-2 text-xs text-slate-500">
+        <p class="mt-2 text-xs text-slate-400">
           Data cursului oficial: <strong class="font-mono-num text-amber-200"><%= bnr.publishedDate %></strong>
-          <% if (bnr.previousDate) { %> · comparat cu <span class="font-mono-num text-slate-300"><%= bnr.previousDate %></span><% } %>
+          <% if (bnr.previousDate) { %> · comparat cu <span class="font-mono-num text-slate-200"><%= bnr.previousDate %></span><% } %>
         </p>
         <% } %>
       </div>
@@ -39,6 +39,13 @@
     <% } else { %>
       <!-- Featured 5 cards (EUR, USD, GBP, CHF, XAU) -->
       <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+        <% const fxBadgeColors = {
+          EUR: 'bg-blue-500/20 text-blue-200 border-blue-400/40',
+          USD: 'bg-emerald-500/20 text-emerald-200 border-emerald-400/40',
+          GBP: 'bg-purple-500/20 text-purple-200 border-purple-400/40',
+          CHF: 'bg-rose-500/20 text-rose-200 border-rose-400/40',
+          XAU: 'bg-amber-500/20 text-amber-200 border-amber-400/40',
+        }; %>
         <% featuredCards.forEach(function (r) {
           const isUp = r.delta > 0;
           const isDown = r.delta < 0;
@@ -47,10 +54,10 @@
         <div class="cms-card rounded-2xl p-4 flex flex-col justify-between">
           <div class="flex items-start justify-between gap-2">
             <div>
-              <span class="font-mono-num text-xs font-bold text-amber-300"><%= r.code %></span>
-              <p class="text-xs text-slate-400"><%= r.nameRo %></p>
+              <span class="inline-flex px-2 py-0.5 rounded-md border font-mono-num text-xs font-bold <%= fxBadgeColors[r.code] || 'bg-amber-500/20 text-amber-200 border-amber-400/40' %>"><%= r.code %></span>
+              <p class="mt-1 text-xs text-slate-300"><%= r.nameRo %></p>
             </div>
-            <span class="px-2 py-0.5 rounded-md text-[10px] font-mono-num font-bold border <%= isUp ? 'bg-emerald-950/70 border-emerald-700/70 text-emerald-300' : isDown ? 'bg-red-950/70 border-red-700/70 text-red-300' : 'bg-slate-800 border-slate-700 text-slate-400' %>">
+            <span class="px-2 py-0.5 rounded-md text-[10px] font-mono-num font-bold border <%= isUp ? 'bg-emerald-950/70 border-emerald-700/70 text-emerald-300' : isDown ? 'bg-red-950/70 border-red-700/70 text-red-300' : 'bg-slate-800 border-slate-700 text-slate-300' %>">
               <%= isUp ? '+' : '' %><%= r.delta.toFixed(4) %>
             </span>
           </div>
@@ -69,7 +76,7 @@
               points="<%= r.sparkPoints %>"
             />
           </svg>
-          <p class="mt-1 text-[10px] font-mono-num text-slate-500">
+          <p class="mt-1 text-[10px] font-mono-num text-slate-400">
             10 zile: <%= r.min10d.toFixed(4) %> – <%= r.max10d.toFixed(4) %>
           </p>
         </div>
@@ -148,12 +155,21 @@
           </div>
         </div>
 
-        <div class="mt-5 rounded-xl border border-amber-500/35 bg-amber-950/20 p-4 flex flex-wrap items-baseline justify-between gap-3">
+        <div class="mt-5 rounded-xl border border-amber-500/35 bg-amber-950/20 p-4 flex flex-wrap items-center justify-between gap-3">
           <div>
-            <p class="text-xs text-slate-400">Rezultat convertit (BNR)</p>
+            <p class="text-xs text-slate-300">Rezultat convertit (BNR)</p>
             <p id="fx-result" class="mt-0.5 font-mono-num text-2xl sm:text-3xl font-extrabold text-amber-200">—</p>
           </div>
-          <p id="fx-unit-rate" class="font-mono-num text-xs text-slate-300"></p>
+          <div class="flex flex-wrap items-center gap-3">
+            <p id="fx-unit-rate" class="font-mono-num text-xs text-slate-300"></p>
+            <button
+              id="fx-copy-result"
+              type="button"
+              class="px-3 py-1.5 rounded-lg border border-amber-500/45 bg-amber-500/15 hover:bg-amber-500/25 text-amber-100 text-xs font-semibold cursor-pointer transition-colors"
+            >
+              Copiază rezultatul
+            </button>
+          </div>
         </div>
 
         <script type="application/json" id="bnr-rates-data"><%- converterJson %></script>
@@ -167,7 +183,7 @@
             id="fx-filter"
             type="search"
             placeholder="Filtrează valută (ex: GBP, dolar, forint)..."
-            class="h-9 px-3.5 rounded-lg border border-slate-700 bg-[#060913] text-white text-xs placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-amber-500"
+            class="h-9 px-3.5 rounded-lg border border-slate-700 bg-[#060913] text-white text-xs placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-amber-500"
           />
         </div>
         <div class="overflow-x-auto">

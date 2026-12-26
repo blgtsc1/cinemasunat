@@ -104,30 +104,34 @@
     </div>
   </div>
 
-  <!-- Row 2: Always-Visible Utilities & Daily Info Ribbon (zero dropdowns!) -->
-  <div class="border-t border-slate-800 bg-[#0b1224]">
-    <nav aria-label="Utilitare zilnice și anti-spam" class="max-w-[1480px] mx-auto px-4 sm:px-6 py-2 flex items-center gap-2 overflow-x-auto no-scrollbar">
+  <!-- Row 2: Always-Visible Utilities & Daily Info Ribbon (slim, zero dropdowns!) -->
+  <div class="border-t border-slate-800/90 bg-[#0b1224]">
+    <nav aria-label="Utilitare zilnice și anti-spam" class="max-w-[1480px] mx-auto px-4 sm:px-6 py-1.5 flex items-center gap-1.5 overflow-x-auto no-scrollbar">
       <a
         href="/vremea"
-        class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 border transition-all <%= activeNav === 'vremea' ? 'bg-sky-500/20 text-sky-200 border-sky-400/60 shadow-[0_0_14px_rgba(14,165,233,0.25)]' : 'bg-sky-950/50 text-sky-200 border-sky-700/60 hover:border-sky-400/70 hover:bg-sky-900/50' %>"
+        class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 border transition-all <%= activeNav === 'vremea' ? 'bg-sky-500/25 text-sky-100 border-sky-400/70 shadow-[0_0_12px_rgba(14,165,233,0.28)]' : 'bg-sky-950/60 text-sky-200 border-sky-600/50 hover:border-sky-400/70 hover:bg-sky-900/60' %>"
       >
-        <span class="w-1.5 h-1.5 rounded-full bg-sky-400 shrink-0" aria-hidden="true"></span>
+        <svg class="w-3.5 h-3.5 text-sky-300 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M12 3v2m0 14v2M4.93 4.93l1.41 1.41m11.32 11.32l1.41 1.41M3 12h2m14 0h2M4.93 19.07l1.41-1.41m11.32-11.32l1.41-1.41M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+        </svg>
         Vremea RO
       </a>
 
       <a
         href="/curs-valutar"
-        class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 border transition-all <%= activeNav === 'curs-valutar' ? 'bg-amber-500/20 text-amber-200 border-amber-400/60 shadow-[0_0_14px_rgba(245,158,11,0.25)]' : 'bg-amber-950/40 text-amber-200 border-amber-700/60 hover:border-amber-400/70 hover:bg-amber-900/40' %>"
+        class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 border transition-all <%= activeNav === 'curs-valutar' ? 'bg-amber-500/25 text-amber-100 border-amber-400/70 shadow-[0_0_12px_rgba(245,158,11,0.28)]' : 'bg-amber-950/50 text-amber-200 border-amber-600/50 hover:border-amber-400/70 hover:bg-amber-900/50' %>"
       >
-        <span class="w-1.5 h-1.5 rounded-full bg-amber-400 shrink-0" aria-hidden="true"></span>
+        <svg class="w-3.5 h-3.5 text-amber-300 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M12 8c-2.2 0-4 1.1-4 2.5S9.8 13 12 13s4 1.1 4 2.5S14.2 18 12 18m0-10V6m0 12v2M4 12a8 8 0 1116 0 8 8 0 01-16 0z" />
+        </svg>
         Curs BNR
       </a>
 
-      <span class="hidden sm:inline-block h-4 w-px bg-slate-700/80 shrink-0" aria-hidden="true"></span>
+      <span class="hidden sm:inline-block h-4 w-px bg-slate-700/80 mx-0.5 shrink-0" aria-hidden="true"></span>
 
       <a
         href="/blocheaza-spam"
-        class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 border transition-all <%= activeNav === 'block-spam' ? 'bg-emerald-500/20 text-emerald-200 border-emerald-400/60 shadow-[0_0_14px_rgba(16,185,129,0.25)]' : 'bg-slate-900/80 text-slate-200 border-slate-700/80 hover:border-emerald-500/50 hover:text-emerald-200 hover:bg-emerald-950/40' %>"
+        class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 border transition-all <%= activeNav === 'block-spam' ? 'bg-emerald-500/20 text-emerald-200 border-emerald-400/60 shadow-[0_0_12px_rgba(16,185,129,0.25)]' : 'bg-slate-900/75 text-slate-200 border-slate-700/70 hover:border-emerald-500/50 hover:text-emerald-200 hover:bg-emerald-950/40' %>"
       >
         <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 shrink-0" aria-hidden="true"></span>
         Blochează Spam (.vcf)
@@ -135,7 +139,7 @@
 
       <a
         href="/verifica-sms"
-        class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 border transition-all <%= activeNav === 'verify-sms' ? 'bg-cyan-500/20 text-cyan-200 border-cyan-400/60 shadow-[0_0_14px_rgba(6,182,212,0.25)]' : 'bg-slate-900/80 text-slate-200 border-slate-700/80 hover:border-cyan-500/50 hover:text-cyan-200 hover:bg-cyan-950/40' %>"
+        class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 border transition-all <%= activeNav === 'verify-sms' ? 'bg-cyan-500/20 text-cyan-200 border-cyan-400/60 shadow-[0_0_12px_rgba(6,182,212,0.25)]' : 'bg-slate-900/75 text-slate-200 border-slate-700/70 hover:border-cyan-500/50 hover:text-cyan-200 hover:bg-cyan-950/40' %>"
       >
         <span class="w-1.5 h-1.5 rounded-full bg-cyan-400 shrink-0" aria-hidden="true"></span>
         Verificator SMS &amp; Link
@@ -143,7 +147,7 @@
 
       <a
         href="/prefixe-internationale"
-        class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 border transition-all <%= activeNav === 'intl-prefixes' ? 'bg-amber-500/20 text-amber-200 border-amber-400/60 shadow-[0_0_14px_rgba(245,158,11,0.25)]' : 'bg-slate-900/80 text-slate-200 border-slate-700/80 hover:border-amber-500/50 hover:text-amber-200 hover:bg-amber-950/40' %>"
+        class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 border transition-all <%= activeNav === 'intl-prefixes' ? 'bg-amber-500/20 text-amber-200 border-amber-400/60 shadow-[0_0_12px_rgba(245,158,11,0.25)]' : 'bg-slate-900/75 text-slate-200 border-slate-700/70 hover:border-amber-500/50 hover:text-amber-200 hover:bg-amber-950/40' %>"
       >
         <span class="w-1.5 h-1.5 rounded-full bg-amber-400 shrink-0" aria-hidden="true"></span>
         Prefixe Străine (+44…)
@@ -151,7 +155,7 @@
 
       <a
         href="/numere-oficiale"
-        class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 border transition-all <%= activeNav === 'official-numbers' ? 'bg-blue-500/20 text-blue-200 border-blue-400/60 shadow-[0_0_14px_rgba(59,130,246,0.25)]' : 'bg-slate-900/80 text-slate-200 border-slate-700/80 hover:border-blue-500/50 hover:text-blue-200 hover:bg-blue-950/40' %>"
+        class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 border transition-all <%= activeNav === 'official-numbers' ? 'bg-blue-500/20 text-blue-200 border-blue-400/60 shadow-[0_0_12px_rgba(59,130,246,0.25)]' : 'bg-slate-900/75 text-slate-200 border-slate-700/70 hover:border-blue-500/50 hover:text-blue-200 hover:bg-blue-950/40' %>"
       >
         <span class="w-1.5 h-1.5 rounded-full bg-blue-400 shrink-0" aria-hidden="true"></span>
         Numere Oficiale RO
@@ -159,7 +163,7 @@
 
       <a
         href="/alerte-tepe"
-        class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 border transition-all <%= activeNav === 'scam-alerts' ? 'bg-red-500/20 text-red-200 border-red-400/60 shadow-[0_0_14px_rgba(239,68,68,0.25)]' : 'bg-slate-900/80 text-slate-200 border-slate-700/80 hover:border-red-500/50 hover:text-red-200 hover:bg-red-950/40' %>"
+        class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 border transition-all <%= activeNav === 'scam-alerts' ? 'bg-red-500/20 text-red-200 border-red-400/60 shadow-[0_0_12px_rgba(239,68,68,0.25)]' : 'bg-slate-900/75 text-slate-200 border-slate-700/70 hover:border-red-500/50 hover:text-red-200 hover:bg-red-950/40' %>"
       >
         <span class="w-1.5 h-1.5 rounded-full bg-red-400 shrink-0" aria-hidden="true"></span>
         Alerte Țepe Active
@@ -167,7 +171,7 @@
 
       <a
         href="/raporteaza-frauda"
-        class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 border transition-all <%= activeNav === 'report-fraud' ? 'bg-purple-500/20 text-purple-200 border-purple-400/60 shadow-[0_0_14px_rgba(168,85,247,0.25)]' : 'bg-slate-900/80 text-slate-200 border-slate-700/80 hover:border-purple-500/50 hover:text-purple-200 hover:bg-purple-950/40' %>"
+        class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 border transition-all <%= activeNav === 'report-fraud' ? 'bg-purple-500/20 text-purple-200 border-purple-400/60 shadow-[0_0_12px_rgba(168,85,247,0.25)]' : 'bg-slate-900/75 text-slate-200 border-slate-700/70 hover:border-purple-500/50 hover:text-purple-200 hover:bg-purple-950/40' %>"
       >
         <span class="w-1.5 h-1.5 rounded-full bg-purple-400 shrink-0" aria-hidden="true"></span>
         Sesizare DNSC / GDPR
@@ -243,6 +247,40 @@
   </div>
   <% }) %>
 <% } %>
+
+<!-- Mobile/Tablet compact live strip (< xl only) -->
+<% const hasMobileFx = typeof sidebarQuickFx !== 'undefined' && sidebarQuickFx && sidebarQuickFx.items && sidebarQuickFx.items[0]; %>
+<% const hasMobileWeather = typeof sidebarQuickWeather !== 'undefined' && sidebarQuickWeather; %>
+<div class="xl:hidden border-b border-slate-800/80 bg-[#080f1f]">
+  <div class="px-4 py-1.5 flex items-center justify-between gap-2 text-[11px] overflow-x-auto no-scrollbar">
+    <div class="flex items-center gap-3 shrink-0">
+      <% if (hasMobileFx) { const mEur = sidebarQuickFx.items[0]; %>
+      <a href="/curs-valutar" class="inline-flex items-center gap-1.5 text-slate-200 font-mono-num whitespace-nowrap">
+        <span class="text-amber-300 font-bold"><%= mEur.code %></span>
+        <span class="font-bold text-white"><%= Number(mEur.value).toFixed(4) %></span>
+        <span class="<%= mEur.delta > 0 ? 'text-emerald-400' : mEur.delta < 0 ? 'text-red-400' : 'text-slate-400' %>">
+          <%= mEur.delta > 0 ? '+' : '' %><%= Number(mEur.delta).toFixed(4) %>
+        </span>
+      </a>
+      <% } %>
+      <% if (hasMobileWeather) { %>
+      <a href="/vremea" class="inline-flex items-center gap-1 text-slate-200 font-mono-num whitespace-nowrap">
+        <span class="text-sky-300 font-semibold">Buc</span>
+        <span class="font-bold text-white"><%= sidebarQuickWeather.temperature %>&deg;C</span>
+      </a>
+      <% } %>
+    </div>
+    <div class="flex items-center gap-2 shrink-0">
+      <a href="/chat" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-500/15 border border-emerald-500/40 text-emerald-200 font-semibold whitespace-nowrap">
+        <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" aria-hidden="true"></span>
+        Chat Live
+      </a>
+      <a href="/forum" class="inline-flex items-center px-2 py-0.5 rounded-md bg-cyan-500/15 border border-cyan-500/40 text-cyan-200 font-semibold whitespace-nowrap">
+        Forum
+      </a>
+    </div>
+  </div>
+</div>
 
 <!-- Global 2-column layout: Main Content + Persistent Right Ad & Live Widgets Sidebar -->
 <div class="flex-1 w-full max-w-[1480px] mx-auto flex flex-col xl:flex-row items-stretch">

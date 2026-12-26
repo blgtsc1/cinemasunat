@@ -1139,17 +1139,51 @@
   });
 
   // ============================================================
-  // Weather City Filter (/vremea)
+  // Weather City Filter (/vremea) – hides empty region containers
   // ============================================================
   var weatherFilter = document.getElementById('weather-city-filter');
   if (weatherFilter) {
     weatherFilter.addEventListener('input', function () {
       var q = weatherFilter.value.trim().toLowerCase();
+      var totalVisible = 0;
       var cards = document.querySelectorAll('[data-weather-city]');
       cards.forEach(function (el) {
         var hay = el.getAttribute('data-weather-city') || '';
-        el.style.display = !q || hay.indexOf(q) !== -1 ? '' : 'none';
+        var show = !q || hay.indexOf(q) !== -1;
+        el.style.display = show ? '' : 'none';
+        if (show) totalVisible += 1;
       });
+
+      var majorSection = document.querySelector('[data-weather-major-section]');
+      if (majorSection) {
+        var majorMatches = 0;
+        majorSection.querySelectorAll('[data-weather-city]').forEach(function (c) {
+          if (c.style.display !== 'none') majorMatches += 1;
+        });
+        majorSection.style.display = majorMatches > 0 || !q ? '' : 'none';
+      }
+
+      var visibleRegions = 0;
+      document.querySelectorAll('[data-weather-region]').forEach(function (reg) {
+        var regMatches = 0;
+        reg.querySelectorAll('[data-weather-city]').forEach(function (c) {
+          if (c.style.display !== 'none') regMatches += 1;
+        });
+        var showReg = regMatches > 0 || !q;
+        reg.style.display = showReg ? '' : 'none';
+        if (showReg) visibleRegions += 1;
+      });
+
+      var regionsSection = document.querySelector('[data-weather-regions-section]');
+      if (regionsSection) {
+        regionsSection.style.display = visibleRegions > 0 || !q ? '' : 'none';
+      }
+
+      var noResultsEl = document.getElementById('weather-no-results');
+      if (noResultsEl) {
+        if (q && totalVisible === 0) noResultsEl.classList.remove('hidden');
+        else noResultsEl.classList.add('hidden');
+      }
     });
   }
 
@@ -1214,6 +1248,22 @@
         updateFxConversion();
       });
     });
+    var fxCopyBtn = document.getElementById('fx-copy-result');
+    if (fxCopyBtn && fxResult) {
+      fxCopyBtn.addEventListener('click', function () {
+        var text = (fxResult.textContent || '').trim();
+        if (!text || text === '—') return;
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(text).then(function () {
+            var old = fxCopyBtn.textContent;
+            fxCopyBtn.textContent = 'Copiat!';
+            setTimeout(function () {
+              fxCopyBtn.textContent = old;
+            }, 1600);
+          }).catch(function () {});
+        }
+      });
+    }
     updateFxConversion();
   }
 

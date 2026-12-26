@@ -4,7 +4,7 @@
 <main class="flex-1">
   <!-- Hero & Primary Search Bar -->
   <section id="cauta-numar" class="cms-hero border-b border-slate-800/90">
-    <div class="max-w-6xl mx-auto px-4 sm:px-6 py-12 sm:py-16">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 py-10 sm:py-14">
       <div class="max-w-3xl">
         <span class="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-semibold bg-blue-500/15 text-cyan-300 border border-blue-500/30">
           <span class="w-1.5 h-1.5 rounded-full bg-cyan-400 animate-pulse" aria-hidden="true"></span>
@@ -13,11 +13,11 @@
         <h1 class="mt-3 font-display text-3xl sm:text-5xl font-extrabold tracking-tight cms-title-gradient text-balance">
           Cine m-a sunat? Verifică rapid orice număr necunoscut.
         </h1>
-        <p class="mt-4 text-base sm:text-lg text-slate-300 leading-relaxed max-w-2xl">
+        <p class="mt-3.5 text-base sm:text-lg text-slate-300 leading-relaxed max-w-2xl">
           Introdu numărul de telefon primit din România (mobil, fix, VoIP sau TelVerde) pentru a vedea rețeaua, județul, scorul de risc și experiențele altor utilizatori.
         </p>
 
-        <form action="/cauta" method="GET" class="mt-8">
+        <form action="/cauta" method="GET" class="mt-7">
           <label for="phone-search" class="sr-only">Număr de telefon din România</label>
           <div class="flex flex-col sm:flex-row gap-3">
             <div class="relative flex-1">
@@ -34,7 +34,7 @@
                 autocomplete="tel"
                 required
                 placeholder="Ex: 0374 875 023, +40 31 005 8888 sau 0722..."
-                class="w-full h-14 pl-12 pr-4 rounded-xl border border-slate-700/90 bg-[#060913]/90 text-white font-mono-num text-base sm:text-lg placeholder:font-sans placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-cyan-500 focus:border-cyan-500 shadow-inner"
+                class="w-full h-14 pl-12 pr-4 rounded-xl border border-slate-700/90 bg-[#060913]/90 text-white font-mono-num text-base sm:text-lg placeholder:font-sans placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-cyan-500 focus:border-cyan-500 shadow-inner"
               />
             </div>
             <button
@@ -44,12 +44,32 @@
               Verifică numărul
             </button>
           </div>
-          <p class="mt-3 text-xs text-slate-500">
-            Acceptă orice format: <span class="font-mono-num text-slate-300">07xx xxx xxx</span> ·
-            <span class="font-mono-num text-slate-300">+407xxxxxxxx</span> ·
-            <span class="font-mono-num text-slate-300">0040...</span> ·
-            <span class="font-mono-num text-slate-300">031-xxx-xxxx</span>
-          </p>
+
+          <!-- Quick clickable chips: trending reported numbers + 1-click shortcuts -->
+          <div class="mt-3.5 flex flex-wrap items-center gap-2 text-xs">
+            <span class="text-slate-400 font-medium">Rapid:</span>
+            <% (topSpam || []).slice(0, 3).forEach(function (item) { %>
+            <a
+              href="/numar/<%= item.phone %>"
+              class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-slate-700/80 bg-slate-900/75 hover:border-red-500/50 hover:text-white text-slate-200 font-mono-num transition-colors"
+            >
+              <span class="w-1.5 h-1.5 rounded-full bg-red-400 shrink-0" aria-hidden="true"></span>
+              <%= item.displayPhone %>
+            </a>
+            <% }) %>
+            <a
+              href="/verifica-sms"
+              class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-cyan-700/60 bg-cyan-950/40 hover:border-cyan-400/70 text-cyan-200 font-semibold transition-colors"
+            >
+              Verifică SMS țeapă
+            </a>
+            <a
+              href="/curs-valutar"
+              class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-amber-700/60 bg-amber-950/40 hover:border-amber-400/70 text-amber-200 font-semibold transition-colors"
+            >
+              Curs BNR
+            </a>
+          </div>
         </form>
 
         <% if (errorMsg) { %>
@@ -60,7 +80,7 @@
       </div>
 
       <!-- Quick Stats Strip -->
-      <div class="mt-10 pt-8 border-t border-slate-800/90 grid grid-cols-2 lg:grid-cols-4 gap-6">
+      <div class="mt-9 pt-7 border-t border-slate-800/90 grid grid-cols-2 lg:grid-cols-4 gap-6">
         <div>
           <p class="text-xs font-medium text-slate-400">Numere verificate cu raportări</p>
           <p class="mt-1 font-mono-num text-2xl sm:text-3xl font-bold text-white">
@@ -94,10 +114,10 @@
   <section class="max-w-6xl mx-auto px-4 sm:px-6 pt-8">
     <div class="space-y-4">
       <% siteAds.inlineBanners.forEach(function (ad) { %>
-      <div data-ad-box="<%= ad.id %>" class="rounded-xl border border-blue-500/40 bg-gradient-to-r from-[#111b33] via-[#111827] to-[#0f172a] p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div data-ad-box="<%= ad.id %>" class="cms-card rounded-xl border-blue-500/40 p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div class="flex items-center gap-4 min-w-0">
           <% if (ad.imageUrl) { %>
-          <img src="<%= ad.imageUrl %>" alt="" class="w-14 h-14 rounded-xl object-cover shrink-0 border border-slate-700" loading="lazy" />
+          <img src="<%= ad.imageUrl %>" alt="" class="w-14 h-14 rounded-xl object-contain bg-[#060913] p-1 shrink-0 border border-slate-700" loading="lazy" />
           <% } %>
           <div class="min-w-0">
             <span class="text-[10px] font-bold uppercase tracking-wider text-blue-400">Recomandare</span>
@@ -117,7 +137,7 @@
             <%= ad.ctaText %> &rarr;
           </a>
           <% if (ad.dismissible) { %>
-          <button type="button" data-dismiss-ad="<%= ad.id %>" aria-label="Închide" class="w-8 h-8 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 cursor-pointer">&times;</button>
+          <button type="button" data-dismiss-ad="<%= ad.id %>" aria-label="Închide" class="w-8 h-8 rounded-lg text-slate-300 hover:text-white hover:bg-slate-800 cursor-pointer">&times;</button>
           <% } %>
         </div>
       </div>
@@ -126,12 +146,12 @@
   </section>
   <% } %>
 
-  <!-- Live Redis-Cached Sections: Top Reported & Latest Comments -->
-  <section class="max-w-6xl mx-auto px-4 sm:px-6 py-12">
-    <div class="grid grid-cols-1 lg:grid-cols-12 gap-10">
+  <!-- Live Redis-Cached Sections: Top Reported & Latest Comments (unified cms-card) -->
+  <section class="max-w-6xl mx-auto px-4 sm:px-6 py-10">
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-8">
       <!-- Column 1: Cele mai raportate numere azi -->
       <div class="lg:col-span-6">
-        <div class="flex items-baseline justify-between gap-4 pb-4 border-b border-slate-800">
+        <div class="flex items-baseline justify-between gap-4 pb-3.5 border-b border-slate-800">
           <h2 class="font-display text-xl font-bold text-white">Cele mai raportate numere azi</h2>
           <a href="/top-spam" class="text-sm font-semibold text-blue-400 hover:text-blue-300 hover:underline whitespace-nowrap shrink-0">
             Vezi tot topul
@@ -139,15 +159,15 @@
         </div>
 
         <% if (topSpam.length === 0) { %>
-        <div class="mt-6 bg-[#111827] border border-slate-800 rounded-xl p-6 text-sm text-slate-400">
+        <div class="mt-4 cms-card rounded-2xl p-6 text-sm text-slate-300">
           Încă nu există numere raportate. Caută un număr mai sus pentru a adăuga prima evaluare.
         </div>
         <% } else { %>
-        <div class="mt-4 bg-[#111827] border border-slate-800 rounded-xl divide-y divide-slate-800/80 overflow-hidden">
+        <div class="mt-4 cms-card rounded-2xl divide-y divide-slate-800/80 overflow-hidden">
           <% topSpam.forEach(function (item) { %>
           <a
             href="/numar/<%= item.phone %>"
-            class="flex items-center justify-between gap-4 px-5 py-4 hover:bg-slate-800/60 transition-colors"
+            class="flex items-center justify-between gap-4 px-5 py-3.5 hover:bg-slate-800/50 transition-colors"
           >
             <div class="min-w-0">
               <p class="font-mono-num text-base font-semibold text-white truncate">
@@ -174,7 +194,7 @@
 
       <!-- Column 2: Ultimele comentarii -->
       <div class="lg:col-span-6">
-        <div class="flex items-baseline justify-between gap-4 pb-4 border-b border-slate-800">
+        <div class="flex items-baseline justify-between gap-4 pb-3.5 border-b border-slate-800">
           <h2 class="font-display text-xl font-bold text-white">Ultimele comentarii</h2>
           <a href="/recente" class="text-sm font-semibold text-blue-400 hover:text-blue-300 hover:underline whitespace-nowrap shrink-0">
             Toate raportările
@@ -182,17 +202,17 @@
         </div>
 
         <% if (recentComments.length === 0) { %>
-        <div class="mt-6 bg-[#111827] border border-slate-800 rounded-xl p-6 text-sm text-slate-400">
+        <div class="mt-4 cms-card rounded-2xl p-6 text-sm text-slate-300">
           Nu există comentarii recente momentan.
         </div>
         <% } else { %>
-        <div class="mt-4 bg-[#111827] border border-slate-800 rounded-xl divide-y divide-slate-800/80">
+        <div class="mt-4 cms-card rounded-2xl divide-y divide-slate-800/80 overflow-hidden">
           <% recentComments.forEach(function (c) { %>
-          <article class="px-5 py-4">
+          <article class="px-5 py-3.5 hover:bg-slate-800/35 transition-colors">
             <div class="flex flex-wrap items-center justify-between gap-2">
               <a
                 href="/numar/<%= c.phone %>"
-                class="font-mono-num text-sm font-semibold text-blue-400 hover:text-blue-300 hover:underline"
+                class="font-mono-num text-sm font-semibold text-cyan-300 hover:text-cyan-200 hover:underline"
               >
                 <%= c.displayPhone %>
               </a>
@@ -204,7 +224,7 @@
                 <span><%= c.relativeDate %></span>
               </div>
             </div>
-            <p class="mt-2 text-sm text-slate-300 leading-relaxed line-clamp-2">
+            <p class="mt-1.5 text-sm text-slate-200 leading-relaxed line-clamp-2">
               <%= c.comment %>
             </p>
           </article>
@@ -215,49 +235,43 @@
     </div>
   </section>
 
-  <!-- Pending Evaluation Numbers (registered without reviews yet) -->
-  <% if (typeof pendingPhones !== 'undefined' && pendingPhones.length > 0) { %>
-  <section class="max-w-6xl mx-auto px-4 sm:px-6 pb-12">
-    <div class="flex flex-wrap items-baseline justify-between gap-4 pb-4 border-b border-slate-800">
-      <div>
-        <h2 class="font-display text-xl font-bold text-white">Numere în așteptarea primei evaluări</h2>
-        <p class="mt-1 text-xs text-slate-400">
-          Numere verificate recent care încă nu au comentarii. Dacă ai primit un apel de la unul dintre ele, lasă prima raportare.
-        </p>
-      </div>
-      <a href="/in-asteptare" class="text-sm font-semibold text-blue-400 hover:text-blue-300 hover:underline whitespace-nowrap shrink-0">
-        Vezi toate<%= stats.pendingNumbers ? ' (' + stats.pendingNumbers.toLocaleString('ro-RO') + ')' : '' %> &rarr;
-      </a>
-    </div>
-
-    <div class="mt-5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
-      <% pendingPhones.forEach(function (p) { %>
+  <!-- Mobile-only mid-page sponsor card (so mobile users see first right-sidebar ad without scrolling to footer) -->
+  <% const mobileFeaturedAd = (typeof siteAds !== 'undefined' && Array.isArray(siteAds.sidebarRight) && siteAds.sidebarRight[0]) ? siteAds.sidebarRight[0] : null; %>
+  <% if (mobileFeaturedAd) { %>
+  <section class="xl:hidden max-w-6xl mx-auto px-4 sm:px-6 pb-8">
+    <div data-ad-box="<%= mobileFeaturedAd.id %>" class="cms-card rounded-2xl border-blue-500/35 p-3.5 flex items-center gap-3.5">
+      <% if (mobileFeaturedAd.imageUrl) { %>
       <a
-        href="/numar/<%= p.phone %>"
-        class="group rounded-xl border border-slate-800 bg-[#111827] px-4 py-3.5 hover:border-blue-500/60 hover:bg-slate-800/50 transition-colors flex items-center justify-between gap-3"
+        href="<%= mobileFeaturedAd.targetUrl %>"
+        data-ad-click="<%= mobileFeaturedAd.id %>"
+        <%= /^https?:\/\//i.test(mobileFeaturedAd.targetUrl) ? 'target="_blank" rel="noopener noreferrer sponsored"' : '' %>
+        class="w-20 h-14 rounded-xl bg-[#060913] border border-white/10 shrink-0 flex items-center justify-center p-1 overflow-hidden"
       >
-        <div class="min-w-0">
-          <p class="font-mono-num text-sm font-bold text-white group-hover:text-blue-300 transition-colors truncate">
-            <%= p.displayPhone %>
-          </p>
-          <p class="mt-0.5 text-xs text-slate-400 truncate">
-            <span><%= p.typeLabel %></span>
-            <span aria-hidden="true"> · </span>
-            <span><%= p.county || p.operator || 'România' %></span>
-          </p>
-        </div>
-        <span class="shrink-0 text-xs font-semibold text-blue-400 group-hover:text-blue-300 whitespace-nowrap">
-          Evaluează &rarr;
-        </span>
+        <img src="<%= mobileFeaturedAd.imageUrl %>" alt="<%= mobileFeaturedAd.title %>" class="w-full h-full object-contain rounded-lg" loading="lazy" />
       </a>
-      <% }) %>
+      <% } %>
+      <div class="min-w-0 flex-1">
+        <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Publicitate</span>
+        <p class="text-sm font-bold text-white truncate"><%= mobileFeaturedAd.title %></p>
+        <% if (mobileFeaturedAd.bodyText) { %>
+        <p class="text-xs text-slate-300 truncate"><%= mobileFeaturedAd.bodyText %></p>
+        <% } %>
+      </div>
+      <a
+        href="<%= mobileFeaturedAd.targetUrl %>"
+        data-ad-click="<%= mobileFeaturedAd.id %>"
+        <%= /^https?:\/\//i.test(mobileFeaturedAd.targetUrl) ? 'target="_blank" rel="noopener noreferrer sponsored"' : '' %>
+        class="shrink-0 px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold whitespace-nowrap"
+      >
+        <%= mobileFeaturedAd.ctaText %>
+      </a>
     </div>
   </section>
   <% } %>
 
-  <!-- Comunitate Live & Utilitare Zilnice România -->
-  <section class="max-w-6xl mx-auto px-4 sm:px-6 pb-12">
-    <div class="flex flex-wrap items-baseline justify-between gap-4 pb-4 border-b border-slate-800">
+  <!-- Comunitate Live & Utilitare Zilnice România (moved UP, icons + accent top bar) -->
+  <section class="max-w-6xl mx-auto px-4 sm:px-6 pb-10">
+    <div class="flex flex-wrap items-baseline justify-between gap-4 pb-3.5 border-b border-slate-800">
       <div>
         <h2 class="font-display text-xl font-bold text-white">Comunitate &amp; Utilitare Zilnice România</h2>
         <p class="mt-1 text-xs text-slate-400">
@@ -267,38 +281,66 @@
     </div>
 
     <div class="mt-5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-      <a href="/chat" class="group cms-card cms-card-hover rounded-xl p-5">
-        <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md text-[11px] font-bold bg-emerald-950/80 text-emerald-300 border border-emerald-700/70">
-          <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" aria-hidden="true"></span>
-          Live SSE
-        </span>
-        <h3 class="mt-2.5 text-base font-bold text-white group-hover:text-emerald-300 transition-colors">Chat Live</h3>
-        <p class="mt-1.5 text-xs text-slate-400 leading-relaxed">Discuții în timp real în 3 camere dedicate. Numerele RO devin automat linkuri verificabile.</p>
+      <a href="/chat" class="group cms-card cms-card-hover rounded-2xl border-t-2 border-t-emerald-400/80 p-5 flex flex-col">
+        <div class="flex items-center justify-between gap-2">
+          <span class="w-9 h-9 rounded-xl bg-emerald-500/15 border border-emerald-500/35 text-emerald-300 flex items-center justify-center shrink-0" aria-hidden="true">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M8 10h8M8 14h5m-9 6l2.5-2.5H19a2 2 0 002-2V6a2 2 0 00-2-2H5a2 2 0 00-2 2v14z" />
+            </svg>
+          </span>
+          <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold bg-emerald-950/80 text-emerald-300 border border-emerald-700/60">
+            <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" aria-hidden="true"></span>
+            Live
+          </span>
+        </div>
+        <h3 class="mt-3 text-base font-bold text-white group-hover:text-emerald-300 transition-colors">Chat Live</h3>
+        <p class="mt-1.5 text-xs text-slate-300 leading-relaxed">Discuții în timp real în 3 camere dedicate. Numerele RO devin automat linkuri verificabile.</p>
       </a>
 
-      <a href="/forum" class="group cms-card cms-card-hover rounded-xl p-5">
-        <span class="inline-flex px-2.5 py-0.5 rounded-md text-[11px] font-bold bg-cyan-950/80 text-cyan-300 border border-cyan-700/70">Q&amp;A Comunitate</span>
-        <h3 class="mt-2.5 text-base font-bold text-white group-hover:text-cyan-300 transition-colors">Forum Întrebări &amp; Răspunsuri</h3>
-        <p class="mt-1.5 text-xs text-slate-400 leading-relaxed">Pune întrebări despre apeluri necunoscute, SMS-uri false, blocare sau GDPR fără cont.</p>
+      <a href="/forum" class="group cms-card cms-card-hover rounded-2xl border-t-2 border-t-cyan-400/80 p-5 flex flex-col">
+        <div class="flex items-center justify-between gap-2">
+          <span class="w-9 h-9 rounded-xl bg-cyan-500/15 border border-cyan-500/35 text-cyan-300 flex items-center justify-center shrink-0" aria-hidden="true">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M7 8h10M7 12h6m-4 8l-4 2v-4H4a2 2 0 01-2-2V6a2 2 0 012-2h16a2 2 0 012 2v8a2 2 0 01-2 2h-6l-5 4z" />
+            </svg>
+          </span>
+          <span class="inline-flex px-2 py-0.5 rounded-md text-[10px] font-bold bg-cyan-950/80 text-cyan-300 border border-cyan-700/60">Q&amp;A</span>
+        </div>
+        <h3 class="mt-3 text-base font-bold text-white group-hover:text-cyan-300 transition-colors">Forum Întrebări &amp; Răspunsuri</h3>
+        <p class="mt-1.5 text-xs text-slate-300 leading-relaxed">Pune întrebări despre apeluri necunoscute, SMS-uri false, blocare sau GDPR fără cont.</p>
       </a>
 
-      <a href="/vremea" class="group cms-card cms-card-hover rounded-xl p-5">
-        <span class="inline-flex px-2.5 py-0.5 rounded-md text-[11px] font-bold bg-sky-950/80 text-sky-300 border border-sky-700/70">41 Orașe RO</span>
-        <h3 class="mt-2.5 text-base font-bold text-white group-hover:text-sky-300 transition-colors">Vremea în România</h3>
-        <p class="mt-1.5 text-xs text-slate-400 leading-relaxed">Temperatura acum, prognoză pe 24 de ore și 7 zile pentru București și reședințele de județ.</p>
+      <a href="/vremea" class="group cms-card cms-card-hover rounded-2xl border-t-2 border-t-sky-400/80 p-5 flex flex-col">
+        <div class="flex items-center justify-between gap-2">
+          <span class="w-9 h-9 rounded-xl bg-sky-500/15 border border-sky-500/35 text-sky-300 flex items-center justify-center shrink-0" aria-hidden="true">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 3v2m0 14v2M4.93 4.93l1.41 1.41m11.32 11.32l1.41 1.41M3 12h2m14 0h2M4.93 19.07l1.41-1.41m11.32-11.32l1.41-1.41M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+            </svg>
+          </span>
+          <span class="inline-flex px-2 py-0.5 rounded-md text-[10px] font-bold bg-sky-950/80 text-sky-300 border border-sky-700/60">41 Orașe</span>
+        </div>
+        <h3 class="mt-3 text-base font-bold text-white group-hover:text-sky-300 transition-colors">Vremea în România</h3>
+        <p class="mt-1.5 text-xs text-slate-300 leading-relaxed">Temperatura acum, prognoză pe 24 de ore și 7 zile pentru București și reședințele de județ.</p>
       </a>
 
-      <a href="/curs-valutar" class="group cms-card cms-card-hover rounded-xl p-5">
-        <span class="inline-flex px-2.5 py-0.5 rounded-md text-[11px] font-bold bg-amber-950/80 text-amber-300 border border-amber-700/70">Oficial BNR</span>
-        <h3 class="mt-2.5 text-base font-bold text-white group-hover:text-amber-300 transition-colors">Curs Valutar &amp; Convertor</h3>
-        <p class="mt-1.5 text-xs text-slate-400 leading-relaxed">EUR, USD, GBP, CHF, aur (XAU), evoluție 10 zile și convertor valutar instant RON.</p>
+      <a href="/curs-valutar" class="group cms-card cms-card-hover rounded-2xl border-t-2 border-t-amber-400/80 p-5 flex flex-col">
+        <div class="flex items-center justify-between gap-2">
+          <span class="w-9 h-9 rounded-xl bg-amber-500/15 border border-amber-500/35 text-amber-300 flex items-center justify-center shrink-0" aria-hidden="true">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 8c-2.2 0-4 1.1-4 2.5S9.8 13 12 13s4 1.1 4 2.5S14.2 18 12 18m0-10V6m0 12v2M4 12a8 8 0 1116 0 8 8 0 01-16 0z" />
+            </svg>
+          </span>
+          <span class="inline-flex px-2 py-0.5 rounded-md text-[10px] font-bold bg-amber-950/80 text-amber-300 border border-amber-700/60">Oficial BNR</span>
+        </div>
+        <h3 class="mt-3 text-base font-bold text-white group-hover:text-amber-300 transition-colors">Curs Valutar &amp; Convertor</h3>
+        <p class="mt-1.5 text-xs text-slate-300 leading-relaxed">EUR, USD, GBP, CHF, aur (XAU), evoluție 10 zile și convertor valutar instant RON.</p>
       </a>
     </div>
   </section>
 
-  <!-- Utilitare gratuite anti-spam & protecție -->
-  <section class="max-w-6xl mx-auto px-4 sm:px-6 pb-12">
-    <div class="flex flex-wrap items-baseline justify-between gap-4 pb-4 border-b border-slate-800">
+  <!-- Utilitare gratuite anti-spam & protecție (icons + accent top bar) -->
+  <section class="max-w-6xl mx-auto px-4 sm:px-6 pb-10">
+    <div class="flex flex-wrap items-baseline justify-between gap-4 pb-3.5 border-b border-slate-800">
       <div>
         <h2 class="font-display text-xl font-bold text-white">Utilitare gratuite de protecție anti-spam</h2>
         <p class="mt-1 text-xs text-slate-400">
@@ -308,64 +350,147 @@
     </div>
 
     <div class="mt-5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-      <a href="/blocheaza-spam" class="group cms-card cms-card-hover rounded-xl p-5">
-        <span class="inline-flex px-2.5 py-0.5 rounded-md text-[11px] font-bold bg-emerald-950/80 text-emerald-300 border border-emerald-700/70">Android & iPhone</span>
-        <h3 class="mt-2.5 text-base font-bold text-white group-hover:text-emerald-300 transition-colors">Listă blocare Spam (.vcf)</h3>
-        <p class="mt-1.5 text-xs text-slate-400 leading-relaxed">Blochează cele mai periculoase numere de țeapă din România în 10 secunde, fără aplicații care îți accesează agenda.</p>
+      <a href="/blocheaza-spam" class="group cms-card cms-card-hover rounded-2xl border-t-2 border-t-emerald-400/70 p-5">
+        <div class="flex items-center justify-between gap-2">
+          <span class="w-9 h-9 rounded-xl bg-emerald-500/15 border border-emerald-500/35 text-emerald-300 flex items-center justify-center shrink-0" aria-hidden="true">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 3l7 3v6c0 4.8-3 8.4-7 9.8C8 20.4 5 16.8 5 12V6l7-3z" />
+              <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4" />
+            </svg>
+          </span>
+          <span class="inline-flex px-2 py-0.5 rounded-md text-[10px] font-bold bg-emerald-950/80 text-emerald-300 border border-emerald-700/60">Android &amp; iPhone</span>
+        </div>
+        <h3 class="mt-3 text-base font-bold text-white group-hover:text-emerald-300 transition-colors">Listă blocare Spam (.vcf)</h3>
+        <p class="mt-1.5 text-xs text-slate-300 leading-relaxed">Blochează cele mai periculoase numere de țeapă din România în 10 secunde, fără aplicații care îți accesează agenda.</p>
       </a>
 
-      <a href="/verifica-sms" class="group cms-card cms-card-hover rounded-xl p-5">
-        <span class="inline-flex px-2.5 py-0.5 rounded-md text-[11px] font-bold bg-cyan-950/80 text-cyan-300 border border-cyan-700/70">Detector Phishing</span>
-        <h3 class="mt-2.5 text-base font-bold text-white group-hover:text-cyan-300 transition-colors">Verificator SMS & Link-uri Țeapă</h3>
-        <p class="mt-1.5 text-xs text-slate-400 leading-relaxed">Lipește un SMS suspect (FANBOX, Ghișeul.ro, ANAF, „votează copilul”) și afli instant scorul de risc, fără stocare.</p>
+      <a href="/verifica-sms" class="group cms-card cms-card-hover rounded-2xl border-t-2 border-t-cyan-400/70 p-5">
+        <div class="flex items-center justify-between gap-2">
+          <span class="w-9 h-9 rounded-xl bg-cyan-500/15 border border-cyan-500/35 text-cyan-300 flex items-center justify-center shrink-0" aria-hidden="true">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h4M5 4h14a2 2 0 012 2v12a2 2 0 01-2 2H5a2 2 0 01-2-2V6a2 2 0 012-2z" />
+            </svg>
+          </span>
+          <span class="inline-flex px-2 py-0.5 rounded-md text-[10px] font-bold bg-cyan-950/80 text-cyan-300 border border-cyan-700/60">Detector Phishing</span>
+        </div>
+        <h3 class="mt-3 text-base font-bold text-white group-hover:text-cyan-300 transition-colors">Verificator SMS &amp; Link-uri Țeapă</h3>
+        <p class="mt-1.5 text-xs text-slate-300 leading-relaxed">Lipește un SMS suspect (FANBOX, Ghișeul.ro, ANAF, „votează copilul”) și afli instant scorul de risc, fără stocare.</p>
       </a>
 
-      <a href="/prefixe-internationale" class="group cms-card cms-card-hover rounded-xl p-5">
-        <span class="inline-flex px-2.5 py-0.5 rounded-md text-[11px] font-bold bg-amber-950/80 text-amber-300 border border-amber-700/70">Risc Wangiri</span>
-        <h3 class="mt-2.5 text-base font-bold text-white group-hover:text-amber-300 transition-colors">Prefixe Internaționale (+44, +31...)</h3>
-        <p class="mt-1.5 text-xs text-slate-400 leading-relaxed">Află imediat ce țară te-a sunat din străinătate (+44, +31, +62, +216) și dacă prefixul este asociat cu spam sau Wangiri.</p>
+      <a href="/prefixe-internationale" class="group cms-card cms-card-hover rounded-2xl border-t-2 border-t-amber-400/70 p-5">
+        <div class="flex items-center justify-between gap-2">
+          <span class="w-9 h-9 rounded-xl bg-amber-500/15 border border-amber-500/35 text-amber-300 flex items-center justify-center shrink-0" aria-hidden="true">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 21a9 9 0 100-18 9 9 0 000 18zM3.6 9h16.8M3.6 15h16.8M12 3a14 14 0 010 18M12 3a14 14 0 000 18" />
+            </svg>
+          </span>
+          <span class="inline-flex px-2 py-0.5 rounded-md text-[10px] font-bold bg-amber-950/80 text-amber-300 border border-amber-700/60">Risc Wangiri</span>
+        </div>
+        <h3 class="mt-3 text-base font-bold text-white group-hover:text-amber-300 transition-colors">Prefixe Internaționale (+44, +31...)</h3>
+        <p class="mt-1.5 text-xs text-slate-300 leading-relaxed">Află imediat ce țară te-a sunat din străinătate (+44, +31, +62, +216) și dacă prefixul este asociat cu spam sau Wangiri.</p>
       </a>
 
-      <a href="/numere-oficiale" class="group cms-card cms-card-hover rounded-xl p-5">
-        <span class="inline-flex px-2.5 py-0.5 rounded-md text-[11px] font-bold bg-blue-950/80 text-blue-300 border border-blue-700/70">30 Numere Verificate</span>
-        <h3 class="mt-2.5 text-base font-bold text-white group-hover:text-blue-300 transition-colors">Numere Oficiale România</h3>
-        <p class="mt-1.5 text-xs text-slate-400 leading-relaxed">Contactele reale pentru bănci (BT, BCR, BRD, ING, UniCredit, Salt), curieri, telecom, sănătate, Distrigaz și DNSC (1911).</p>
+      <a href="/numere-oficiale" class="group cms-card cms-card-hover rounded-2xl border-t-2 border-t-blue-400/70 p-5">
+        <div class="flex items-center justify-between gap-2">
+          <span class="w-9 h-9 rounded-xl bg-blue-500/15 border border-blue-500/35 text-blue-300 flex items-center justify-center shrink-0" aria-hidden="true">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M3 10l9-6 9 6M4 10h16v10H4V10zm4 4v3m4-3v3m4-3v3" />
+            </svg>
+          </span>
+          <span class="inline-flex px-2 py-0.5 rounded-md text-[10px] font-bold bg-blue-950/80 text-blue-300 border border-blue-700/60">30 Numere Verificate</span>
+        </div>
+        <h3 class="mt-3 text-base font-bold text-white group-hover:text-blue-300 transition-colors">Numere Oficiale România</h3>
+        <p class="mt-1.5 text-xs text-slate-300 leading-relaxed">Contactele reale pentru bănci (BT, BCR, BRD, ING, UniCredit, Salt), curieri, telecom, sănătate, Distrigaz și DNSC (1911).</p>
       </a>
 
-      <a href="/alerte-tepe" class="group cms-card cms-card-hover rounded-xl p-5">
-        <span class="inline-flex px-2.5 py-0.5 rounded-md text-[11px] font-bold bg-red-950/80 text-red-300 border border-red-700/70">Alerte Live DNSC</span>
-        <h3 class="mt-2.5 text-base font-bold text-white group-hover:text-red-300 transition-colors">Țepe Telefonice Active România</h3>
-        <p class="mt-1.5 text-xs text-slate-400 leading-relaxed">Scenariile reale (Dublu Apel DNSC, Polițistul, fals ANAF, fals BT Pay, curier fals) conectate cu numerele raportate.</p>
+      <a href="/alerte-tepe" class="group cms-card cms-card-hover rounded-2xl border-t-2 border-t-red-400/70 p-5">
+        <div class="flex items-center justify-between gap-2">
+          <span class="w-9 h-9 rounded-xl bg-red-500/15 border border-red-500/35 text-red-300 flex items-center justify-center shrink-0" aria-hidden="true">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v4m0 4h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z" />
+            </svg>
+          </span>
+          <span class="inline-flex px-2 py-0.5 rounded-md text-[10px] font-bold bg-red-950/80 text-red-300 border border-red-700/60">Alerte Live DNSC</span>
+        </div>
+        <h3 class="mt-3 text-base font-bold text-white group-hover:text-red-300 transition-colors">Țepe Telefonice Active România</h3>
+        <p class="mt-1.5 text-xs text-slate-300 leading-relaxed">Scenariile reale (Dublu Apel DNSC, Polițistul, fals ANAF, fals BT Pay, curier fals) conectate cu numerele raportate.</p>
       </a>
 
-      <a href="/raporteaza-frauda" class="group cms-card cms-card-hover rounded-xl p-5">
-        <span class="inline-flex px-2.5 py-0.5 rounded-md text-[11px] font-bold bg-purple-950/80 text-purple-300 border border-purple-700/70">DNSC · Poliție · GDPR</span>
-        <h3 class="mt-2.5 text-base font-bold text-white group-hover:text-purple-300 transition-colors">Generator Sesizare Fraudă</h3>
-        <p class="mt-1.5 text-xs text-slate-400 leading-relaxed">Creează în 30 de secunde (local în browser) modelul de sesizare pentru DNSC 1911, Poliție sau ANSPDCP, cu exemple reale.</p>
+      <a href="/raporteaza-frauda" class="group cms-card cms-card-hover rounded-2xl border-t-2 border-t-purple-400/70 p-5">
+        <div class="flex items-center justify-between gap-2">
+          <span class="w-9 h-9 rounded-xl bg-purple-500/15 border border-purple-500/35 text-purple-300 flex items-center justify-center shrink-0" aria-hidden="true">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 012-2h2a2 2 0 012 2M9 14l2 2 4-4" />
+            </svg>
+          </span>
+          <span class="inline-flex px-2 py-0.5 rounded-md text-[10px] font-bold bg-purple-950/80 text-purple-300 border border-purple-700/60">DNSC · Poliție · GDPR</span>
+        </div>
+        <h3 class="mt-3 text-base font-bold text-white group-hover:text-purple-300 transition-colors">Generator Sesizare Fraudă</h3>
+        <p class="mt-1.5 text-xs text-slate-300 leading-relaxed">Creează în 30 de secunde (local în browser) modelul de sesizare pentru DNSC 1911, Poliție sau ANSPDCP, cu exemple reale.</p>
       </a>
     </div>
   </section>
+
+  <!-- Pending Evaluation Numbers (compact 6-card grid moved lower) -->
+  <% if (typeof pendingPhones !== 'undefined' && pendingPhones.length > 0) { %>
+  <section class="max-w-6xl mx-auto px-4 sm:px-6 pb-12">
+    <div class="flex flex-wrap items-baseline justify-between gap-4 pb-3.5 border-b border-slate-800">
+      <div>
+        <h2 class="font-display text-xl font-bold text-white">Numere în așteptarea primei evaluări</h2>
+        <p class="mt-1 text-xs text-slate-400">
+          Dacă ai primit un apel de la unul dintre aceste numere, lasă prima raportare pentru comunitate.
+        </p>
+      </div>
+      <a href="/in-asteptare" class="text-sm font-semibold text-blue-400 hover:text-blue-300 hover:underline whitespace-nowrap shrink-0">
+        Vezi toate<%= stats.pendingNumbers ? ' (' + stats.pendingNumbers.toLocaleString('ro-RO') + ')' : '' %> &rarr;
+      </a>
+    </div>
+
+    <div class="mt-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
+      <% pendingPhones.slice(0, 6).forEach(function (p) { %>
+      <a
+        href="/numar/<%= p.phone %>"
+        class="group cms-card cms-card-hover rounded-xl px-4 py-3.5 flex items-center justify-between gap-3"
+      >
+        <div class="min-w-0">
+          <p class="font-mono-num text-sm font-bold text-white group-hover:text-cyan-300 transition-colors truncate">
+            <%= p.displayPhone %>
+          </p>
+          <p class="mt-0.5 text-xs text-slate-400 truncate">
+            <span><%= p.typeLabel %></span>
+            <span aria-hidden="true"> · </span>
+            <span><%= p.county || p.operator || 'România' %></span>
+          </p>
+        </div>
+        <span class="shrink-0 text-xs font-semibold text-blue-400 group-hover:text-cyan-300 whitespace-nowrap">
+          Evaluează &rarr;
+        </span>
+      </a>
+      <% }) %>
+    </div>
+  </section>
+  <% } %>
 
   <!-- Helpful Civic Info Section -->
   <section class="bg-[#0d1321] border-t border-slate-800/90">
     <div class="max-w-6xl mx-auto px-4 sm:px-6 py-12">
       <h2 class="font-display text-xl font-bold text-white">Cum te protejezi de apelurile spam și phishing</h2>
-      <div class="mt-6 grid grid-cols-1 md:grid-cols-3 gap-6">
-        <div class="rounded-xl border border-slate-800 bg-[#111827]/80 p-5">
+      <div class="mt-6 grid grid-cols-1 md:grid-cols-3 gap-5">
+        <div class="cms-card rounded-2xl p-5">
           <h3 class="text-sm font-semibold text-white">01. Verifică înainte să suni înapoi</h3>
-          <p class="mt-2 text-sm text-slate-400 leading-relaxed">
+          <p class="mt-2 text-sm text-slate-300 leading-relaxed">
             Apelurile scurte („ping calls”) sau numerele necunoscute pot ascunde campanii de telemarketing ori tentative de fraudă. Caută numărul înainte de a apela.
           </p>
         </div>
-        <div class="rounded-xl border border-slate-800 bg-[#111827]/80 p-5">
+        <div class="cms-card rounded-2xl p-5">
           <h3 class="text-sm font-semibold text-white">02. Nu oferi coduri OTP sau date de card</h3>
-          <p class="mt-2 text-sm text-slate-400 leading-relaxed">
+          <p class="mt-2 text-sm text-slate-300 leading-relaxed">
             Nicio bancă din România și nicio instituție publică nu îți va cere prin telefon coduri SMS, PIN-ul sau instalarea de aplicații de acces la distanță.
           </p>
         </div>
-        <div class="rounded-xl border border-slate-800 bg-[#111827]/80 p-5">
+        <div class="cms-card rounded-2xl p-5">
           <h3 class="text-sm font-semibold text-white">03. Contribuie anonim fără cont</h3>
-          <p class="mt-2 text-sm text-slate-400 leading-relaxed">
+          <p class="mt-2 text-sm text-slate-300 leading-relaxed">
             O raportare scurtă durează 15 secunde și ajută mii de alți români să recunoască imediat un apel periculos sau legitim (curier, clinică, bancă).
           </p>
         </div>
@@ -383,12 +508,12 @@
         </div>
         <div class="mt-6 grid grid-cols-1 md:grid-cols-2 gap-4">
           <% faqs.forEach(function (item) { %>
-          <details class="group rounded-xl border border-slate-800 bg-[#111827]/80 open:border-slate-700">
+          <details class="group cms-card rounded-2xl open:border-slate-600">
             <summary class="cursor-pointer list-none px-5 py-4 flex items-center justify-between gap-3 text-sm font-semibold text-white select-none">
               <span><%= item.question %></span>
-              <span class="shrink-0 text-slate-400 group-open:rotate-45 transition-transform text-base leading-none" aria-hidden="true">+</span>
+              <span class="shrink-0 text-slate-300 group-open:rotate-45 transition-transform text-base leading-none" aria-hidden="true">+</span>
             </summary>
-            <div class="px-5 pb-4 text-sm text-slate-400 leading-relaxed border-t border-slate-800/60 pt-3">
+            <div class="px-5 pb-4 text-sm text-slate-300 leading-relaxed border-t border-slate-800/60 pt-3">
               <%= item.answer %>
             </div>
           </details>
